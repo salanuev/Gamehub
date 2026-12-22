@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>Minesweeper</title><link rel="stylesheet" href="style.css"></head><body><main><a href="index.html">Back to games</a><h1>Minesweeper</h1><div class="status" id="s"></div><div id="g"></div>
+<div class="row"><button id="mode">Mode: Dig</button><button id="go">New game</button></div>
+<style>#g{display:grid;grid-template-columns:repeat(9,1fr);gap:3px}#g button{aspect-ratio:1;padding:0;border-radius:6px;background:var(--line);color:var(--ink);min-width:0}#g button.open{background:var(--card)}</style>
+<script src="sound.js"></script><script>
+let cells,started,over,flagging=false;
+const near=i=>cells.filter((_,j)=>j!==i&&Math.abs(j%9-i%9)<2&&Math.abs((j/9|0)-(i/9|0))<2);
+function paint(){for(const c of cells){c.el.className=c.open?"open":"";c.el.textContent=c.open?(c.mine?"✕":c.n||""):c.flag?"⚑":""}}
+function open(c){if(c.open||c.flag)return;c.open=true;if(!c.mine&&!c.n)near(c.i).forEach(open)}
+function tap(c){if(over||c.open)return;
+ if(flagging){c.flag=!c.flag;sfx("flag");return paint()}
+ if(c.flag)return;
+ if(!started){started=true;const safe=[c,...near(c.i)];let m=10;while(m){const k=cells[Math.random()*81|0];if(!k.mine&&!safe.includes(k)){k.mine=true;m--}}for(const k of cells)k.n=near(k.i).filter(v=>v.mine).length}
+ open(c);
+ if(c.mine){over=true;cells.forEach(k=>k.mine&&(k.open=true));sfx("lose");s.textContent="Boom. You hit a mine."}
+ else if(cells.filter(k=>k.open).length===71){over=true;sfx("win");s.textContent="You cleared the board."}
+ else sfx("move");
+ paint()}
+function reset(){g.innerHTML="";started=over=false;cells=Array.from({length:81},(_,i)=>{const c={i,n:0,el:document.createElement("button")};c.el.onclick=()=>tap(c);g.append(c.el);return c});s.textContent="10 mines. Tap a square."}
+mode.onclick=()=>{flagging=!flagging;mode.textContent="Mode: "+(flagging?"Flag":"Dig")};
+go.onclick=reset;reset();
+</script></main></body></html>

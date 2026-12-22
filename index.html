@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>Game Hub</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Game Hub</h1><div id="hub"></div>
+<script>
+// Add a new game by adding one line here.
+const games=[
+ {type:"Racing",name:"Lane Racer",info:"Dodge traffic as it speeds up",file:"racing.html",icon:"M7 14l3-8h12l3 8M5 14h22v9H5zM8 23v3M24 23v3M9 18h3M20 18h3"},
+ {type:"Puzzle",name:"Tetris",info:"Stack blocks and clear lines",file:"tetris.html",icon:"M4 10h24v7H20v7h-8v-7H4zM12 10v7M20 10v7M12 17h8"},
+ {type:"Puzzle",name:"Minesweeper",info:"Clear the board without hitting a mine",file:"minesweeper.html",icon:"M16 9a7 7 0 100 14 7 7 0 000-14zM16 4v5M16 23v5M4 16h5M23 16h5"},
+ {type:"Cards",name:"Blackjack",info:"Get closer to 21 than the dealer",file:"blackjack.html",icon:"M9 4h14v24H9zM16 11l4 5-4 5-4-5z"}
+];
+for(const t of [...new Set(games.map(g=>g.type))])
+ hub.innerHTML+=`<h2>${t}</h2><div class="list">`+games.filter(g=>g.type===t).map(g=>`<a href="${g.file}"><svg viewBox="0 0 32 32"><path d="${g.icon}"/></svg><span>${g.name}<small>${g.info}</small></span></a>`).join("")+`</div>`;
+</script></main></body></html>
