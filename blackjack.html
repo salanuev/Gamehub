@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>Blackjack</title><link rel="stylesheet" href="style.css"></head><body><main><a href="index.html">Back to games</a><h1>Blackjack</h1>
+<h2 id="dt">Dealer</h2><div class="hand" id="dh"></div><h2 id="pt">You</h2><div class="hand" id="ph"></div>
+<div class="status" id="s"></div>
+<div class="row"><button id="hit">Hit</button><button id="stand">Stand</button><button id="deal">Deal</button></div>
+<style>.hand{display:flex;flex-wrap:wrap;gap:8px;min-height:96px}.pc{width:66px;height:96px;border-radius:10px;background:#fff;color:#151a2d;border:1px solid var(--line);display:grid;place-items:center;font-size:24px;font-weight:600}.red{color:#d6334c}.hide{background:var(--accent)}</style>
+<script>
+let deck,me,dealer,over,wins=0;
+const draw=()=>deck.pop();
+function total(h){let t=0,a=0;for(const [r] of h){if(r==="A"){a++;t+=11}else t+=isNaN(r)?10:+r}while(t>21&&a--)t-=10;return t}
+const card=([r,u])=>`<div class="pc ${"♥♦".includes(u)?"red":""}">${r}${u}\uFE0E</div>`;
+function show(msg){ph.innerHTML=me.map(card).join("");dh.innerHTML=over?dealer.map(card).join(""):card(dealer[0])+'<div class="pc hide"></div>';pt.textContent="You: "+total(me);dt.textContent=over?"Dealer: "+total(dealer):"Dealer";s.textContent=msg||`Hit or stand. Wins: ${wins}`;hit.disabled=stand.disabled=over;deal.disabled=!over}
+function finish(){over=true;while(total(me)<=21&&total(dealer)<17)dealer.push(draw());const p=total(me),d=total(dealer);let m;
+ if(p>21)m="Bust. Dealer wins.";else if(d>21||p>d){m="You win.";wins++}else m=p<d?"Dealer wins.":"Tie.";show(`${m} Wins: ${wins}`)}
+deal.onclick=()=>{deck=[];for(const u of"♠♥♦♣")for(const r of["A",2,3,4,5,6,7,8,9,10,"J","Q","K"])deck.push([r,u]);for(let i=51;i;i--){const j=Math.random()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}me=[draw(),draw()];dealer=[draw(),draw()];over=false;total(me)===21?finish():show()};
+hit.onclick=()=>{me.push(draw());total(me)>=21?finish():show()};
+stand.onclick=finish;
+deal.onclick();
+</script></main></body></html>
