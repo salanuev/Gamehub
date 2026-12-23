@@ -23,7 +23,20 @@ kbd{font:600 13px ui-monospace,monospace;border:1px solid var(--line);border-bot
 canvas{border-radius:16px;touch-action:none}
 #bal{font-weight:700;margin-right:auto}nav a{margin-right:6px}
 .bet{display:flex;gap:8px;align-items:center;margin-top:10px}.bet input{flex:1;min-width:0;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}.bet button{flex:none;padding:10px 16px;background:var(--card);color:var(--ink)}
-</style></head><body><main><h1>8 Ball</h1><div class="status"></div><canvas id="c" style="display:block;margin:auto;border-radius:18px"></canvas><style>main{max-width:none;padding:calc(6px + env(safe-area-inset-top)) 4px 0}main>h1{display:none}.status{margin:4px 0;text-align:center}</style><script>const $=s=>document.querySelector(s);
+</style></head><body><main><h1>8 Ball</h1><div id="hud"><div class="pl"></div><b id="md"></b><div class="pl"></div></div>
+<div id="play"><canvas id="c"></canvas><div id="side"><div id="spin" title="Spin"><i></i></div><small>SPIN</small><div id="pw"><i></i></div><small id="pc">POWER</small></div></div>
+<div class="status"></div><style>:root{color-scheme:dark!important;--bg:#160f2e;--card:#2a2150;--ink:#fff;--mute:#b9b0dd;--line:#453a75;--accent:#2bc4cf}
+main{max-width:none;padding:calc(6px + env(safe-area-inset-top)) 4px 0}main>h1{display:none}
+#hud{display:flex;align-items:center;gap:6px;max-width:720px;margin:6px auto;text-align:center;font-size:12px}
+.pl{flex:1;border:2px solid var(--line);border-radius:30px;padding:4px 6px}.pl.on{border-color:#f5c84c;box-shadow:0 0 10px #f5c84c88}
+.pl u{display:inline-block;width:11px;height:11px;margin:0 1px;border-radius:50%;background:var(--line)}
+#play{display:flex;justify-content:center;gap:6px}canvas{border-radius:18px}
+#side{width:44px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;touch-action:none;user-select:none}
+#spin{width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#ccc);position:relative;touch-action:none}
+#spin i{position:absolute;width:10px;height:10px;margin:-5px;left:50%;top:50%;border-radius:50%;background:#e0245e}
+#pw{width:30px;flex:1;min-height:120px;border-radius:15px;background:linear-gradient(#ff3d81,#f5c84c,#4ade80);position:relative;overflow:hidden;touch-action:none}
+#pw i{position:absolute;left:12px;top:0;width:6px;height:70%;margin-top:6px;background:#3a2418;border-radius:3px}
+.status{margin:8px auto;text-align:center;border:1px solid var(--line);border-radius:20px;padding:4px 14px;width:fit-content;max-width:100%;font-size:13px;color:#fff}</style><script>const $=s=>document.querySelector(s);
 const load=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 let muted=load("muted","0")==="1",paused=false,ac,theme=load("theme","");
 if(theme)document.documentElement.style.colorScheme=theme;
@@ -54,41 +67,58 @@ function alertLine(t){$(".status").textContent=t}
 </script><script>
 bar(true,()=>reset());
 const x=c.getContext("2d"),s=$(".status"),R=9,PK=[[32,32],[300,28],[568,32],[32,308],[300,312],[568,308]],COL=["#fff","#f5c84c","#3b5bdb","#ef4444","#7c3aed","#f97316","#16a34a","#8b1e3f","#111"];
-let balls,turn,group,moving,potted,aim=null,ang=0,pow=.6,ai=true,tall=false,sc=1;
+let balls,turn,group,moving,potted,aim=null,ang=0,pow=.6,ai=true,tall=false,sc=1,hand=true,spin=[0,0],shot=null;
 const ball=(n,X,Y)=>({n,x:X,y:Y,vx:0,vy:0}),type=n=>n<8?"solids":"stripes",who=()=>ai?(turn?"AI":"You"):"Player "+(turn+1);
-function reset(){balls=[ball(0,160,170)];ang=0;const order=[1,9,2,10,8,3,11,4,12,5,13,6,14,7,15];let k=0;for(let r=0;r<5;r++)for(let i=0;i<=r;i++)balls.push(ball(order[k++],420+r*16,170+(i-r/2)*18.2));turn=0;group=null;moving=false;potted=[];aim=null;say("Drag back and release to shoot.")}
-function say(t){const g=group?` (${turn?(group==="solids"?"stripes":"solids"):group})`:"";s.textContent=`${who()}${g}: ${t}`}
+function reset(){balls=[ball(0,160,170)];ang=0;const order=[1,9,2,10,8,3,11,4,12,5,13,6,14,7,15];let k=0;for(let r=0;r<5;r++)for(let i=0;i<=r;i++)balls.push(ball(order[k++],420+r*16,170+(i-r/2)*18.2));turn=0;group=null;hand=true;pow=.7;moving=false;potted=[];aim=null;say("Ball in hand: place behind the line, then pull the power bar")}
+const gof=p=>group&&(p?(group==="solids"?"stripes":"solids"):group);
+function hud(){md.textContent=ai?"VS AI":"2 PLAYERS";document.querySelectorAll(".pl").forEach((el,p)=>{const g=gof(p);el.classList.toggle("on",turn===p);let dots="";for(let i=1;i<8;i++){const n=g==="stripes"?i+8:i,gone=g&&!balls.some(b=>b.n===n);dots+=`<u style="${gone?"background:"+COL[i]:""}"></u>`}el.innerHTML=`${ai?(p?"AI":"You"):"Player "+(p+1)}<br>${g?g.toUpperCase():"OPEN TABLE"}<br>${dots}`})}
+function say(t){s.textContent=t;hud()}
 function left(t){return balls.filter(b=>b.n&&b.n!==8&&type(b.n)===t).length}
-function shoot(a,p){const q=balls[0];q.vx=Math.cos(a)*p*15;q.vy=Math.sin(a)*p*15;moving=true;potted=[];noise(.07,2000,muted?0:.7)}
-function step(){for(let n=0;n<4;n++){for(const b of balls){b.x+=b.vx/4;b.y+=b.vy/4;if(PK.some(([X,Y])=>Math.hypot(b.x-X,b.y-Y)<17)){b.out=1;potted.push(b.n);sfx("drop");continue}if(b.x<39||b.x>561){b.vx*=-.9;b.x=Math.max(39,Math.min(561,b.x))}if(b.y<39||b.y>301){b.vy*=-.9;b.y=Math.max(39,Math.min(301,b.y))}}
+function shoot(a,p){const q=balls[0];hand=false;shot={a,p,hit:0,rail:0};q.vx=Math.cos(a)*p*15;q.vy=Math.sin(a)*p*15;moving=true;potted=[];noise(.07,2000,muted?0:.7)}
+function step(){for(let n=0;n<4;n++){for(const b of balls){b.x+=b.vx/4;b.y+=b.vy/4;if(PK.some(([X,Y])=>Math.hypot(b.x-X,b.y-Y)<17)){b.out=1;potted.push(b.n);sfx("drop");continue}if(!b.n&&shot&&!shot.rail&&(b.x<39||b.x>561||b.y<39||b.y>301)){shot.rail=1;if(b.x<39||b.x>561)b.vy+=spin[0]*Math.abs(b.vx)*.5;else b.vx+=spin[0]*Math.abs(b.vy)*.5}if(b.x<39||b.x>561){b.vx*=-.9;b.x=Math.max(39,Math.min(561,b.x))}if(b.y<39||b.y>301){b.vy*=-.9;b.y=Math.max(39,Math.min(301,b.y))}}
   balls=balls.filter(b=>!b.out);
-  for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){const a=balls[i],b=balls[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<R*2&&d){const nx=dx/d,ny=dy/d,o=(R*2-d)/2,v=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;a.x-=nx*o;a.y-=ny*o;b.x+=nx*o;b.y+=ny*o;if(v>0){a.vx-=v*nx;a.vy-=v*ny;b.vx+=v*nx;b.vy+=v*ny;if(v>1&&!muted)noise(.04,3200,Math.min(.6,v/12))}}}}
+  for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){const a=balls[i],b=balls[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<R*2&&d){const nx=dx/d,ny=dy/d,o=(R*2-d)/2,v=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;a.x-=nx*o;a.y-=ny*o;b.x+=nx*o;b.y+=ny*o;if(v>0){const follow=!a.n&&shot&&!shot.hit;a.vx-=v*nx;a.vy-=v*ny;b.vx+=v*nx;b.vy+=v*ny;if(follow){shot.hit=1;a.vx+=Math.cos(shot.a)*shot.p*7*spin[1];a.vy+=Math.sin(shot.a)*shot.p*7*spin[1]}if(v>1&&!muted)noise(.04,3200,Math.min(.6,v/12))}}}}
  for(const b of balls){b.vx*=.985;b.vy*=.985;if(Math.hypot(b.vx,b.vy)<.07)b.vx=b.vy=0}
  if(balls.every(b=>!b.vx&&!b.vy))settle()}
-function settle(){moving=false;const scratch=potted.includes(0);if(scratch)balls.unshift(ball(0,160,170));
+function settle(){moving=false;const scratch=potted.includes(0);if(scratch){balls.unshift(ball(0,160,170));hand=true}spin=[0,0];dot();
  const mine=group&&(turn?(group==="solids"?"stripes":"solids"):group);
  if(potted.includes(8)){const win=(mine&&!left(mine)&&!scratch)?turn:1-turn;balls=balls.filter(b=>b.n!==8);if(ai&&!win)earn(100);sfx(ai&&win?"lose":"win");overlay(ai?(win?"AI wins":"You win!"):`Player ${win+1} wins`,ai&&!win?"<p>+100 coins</p>":"<p>Rack them up again.</p>","Play again",reset);return}
  const first=potted.find(n=>n);if(!group&&first&&!scratch)group=turn?(type(first)==="solids"?"stripes":"solids"):type(first);
  const my=group&&(turn?(group==="solids"?"stripes":"solids"):group),again=!scratch&&potted.some(n=>n&&(!my||type(n)===my));
- if(!again)turn=1-turn;say(scratch?"cue ball potted last shot. Your shot.":again?"pot! Shoot again.":ai&&turn?"lining up a shot.":"your shot.");if(ai&&turn)setTimeout(cpu,900)}
+ if(!again)turn=1-turn;say(scratch?"Ball in hand: drag the cue ball behind the line":again?`${who()}: nice pot, shoot again`:`${who()}'s turn`);if(ai&&turn)setTimeout(cpu,900)}
 function cpu(){if(!ai||!turn||moving)return;if(paused||$(".ov"))return setTimeout(cpu,500);const q=balls[0],mine=group&&(group==="solids"?"stripes":"solids");let t=balls.filter(b=>b.n&&b.n!==8&&(!mine||type(b.n)===mine));if(!t.length)t=balls.filter(b=>b.n===8);
  let pick,score=-9;for(const b of t)for(const [X,Y] of PK){const a=Math.atan2(Y-b.y,X-b.x),gx=b.x-Math.cos(a)*18,gy=b.y-Math.sin(a)*18,sa=Math.atan2(gy-q.y,gx-q.x),v=Math.cos(sa-a)-Math.hypot(X-b.x,Y-b.y)/900;if(v>score){score=v;pick=sa}}
  shoot(pick+(Math.random()-.5)*.05,.55+Math.random()*.25)}
-function fit(){tall=innerHeight>innerWidth;const w=tall?340:600,h=tall?600:340,top=c.getBoundingClientRect().top+scrollY;sc=Math.min((innerWidth-8)/w,(innerHeight-top-24)/h);const d=devicePixelRatio||1;c.style.width=w*sc+"px";c.style.height=h*sc+"px";c.width=w*sc*d;c.height=h*sc*d}
+function fit(){tall=innerHeight>innerWidth;const w=tall?340:600,h=tall?600:340,top=c.getBoundingClientRect().top+scrollY;sc=Math.min((innerWidth-60)/w,(innerHeight-top-70)/h);const d=devicePixelRatio||1;c.style.width=w*sc+"px";c.style.height=h*sc+"px";c.width=w*sc*d;c.height=h*sc*d}
 function disc(X,Y,r,f){x.fillStyle=f;x.beginPath();x.arc(X,Y,r,0,7);x.fill()}
 function box(X,Y,w,h,f){x.fillStyle=f;x.fillRect(X,Y,w,h)}
+function line(a,b,c,d){x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()}
+function guide(q){const C=Math.cos(ang),S=Math.sin(ang);let t=800,hit;for(const b of balls.slice(1)){const dx=b.x-q.x,dy=b.y-q.y,p=dx*C+dy*S,h=4*R*R-(dx*dx+dy*dy-p*p);if(p>0&&h>0&&p-Math.sqrt(h)<t){t=p-Math.sqrt(h);hit=b}}
+ for(const [v,u,lo,hi] of[[q.x,C,39,561],[q.y,S,39,301]]){const w=u>0?(hi-v)/u:u<0?(lo-v)/u:800;if(w<t){t=w;hit=null}}
+ const X=q.x+C*t,Y=q.y+S*t;x.strokeStyle="#fffc";x.lineWidth=1.5;line(q.x,q.y,X,Y);x.beginPath();x.arc(X,Y,R,0,7);x.stroke();
+ if(hit){const nx=(hit.x-X)/18,ny=(hit.y-Y)/18,d=C*nx+S*ny;line(hit.x,hit.y,hit.x+nx*70*d,hit.y+ny*70*d);line(X,Y,X+(C-nx*d)*45,Y+(S-ny*d)*45)}}
+function grad(a,b){const g=x.createLinearGradient(0,0,600,340);g.addColorStop(0,a);g.addColorStop(.5,b);g.addColorStop(1,a);return g}
 function draw(){const k=c.width/(tall?340:600);x.setTransform(k,0,0,k,0,0);if(tall)x.transform(0,1,-1,0,340,0);
- box(0,0,600,340,"#bfae94");for(const X of[0,544])for(const Y of[0,284])box(X,Y,56,56,"#a8615a");box(22,22,556,296,"#4fae86");box(30,30,540,280,"#a8d9b8");
- for(let i=1;i<8;i++)if(i!==4)for(const Y of[11,329])disc(30+i*67.5,Y,2.5,"#222");for(let i=1;i<4;i++)for(const X of[11,589])disc(X,30+i*70,2.5,"#222");
- for(const [X,Y] of PK){disc(X,Y,18,"#333");disc(X,Y,13,"#0b0d12")}
- for(const b of balls){const col=COL[b.n>8?b.n-8:b.n];disc(b.x+2,b.y+2,R,"#0003");disc(b.x,b.y,R,b.n>8?"#fff":col);if(b.n>8)box(b.x-8,b.y-4,16,8,col);if(b.n){disc(b.x,b.y,4.5,"#fff");x.save();x.translate(b.x,b.y);if(tall)x.rotate(-Math.PI/2);x.fillStyle="#111";x.font="700 6px system-ui";x.textAlign="center";x.fillText(b.n,0,2);x.restore()}}
- if(!moving&&!(ai&&turn)){const q=balls[0];x.save();x.translate(q.x,q.y);x.rotate(ang);x.strokeStyle="#fff";x.lineWidth=2;x.beginPath();x.moveTo(12,0);x.lineTo(170,0);x.stroke();const g=14+pow*50;box(-g-4,-2,4,4,"#246");box(-g-90,-2.5,86,5,"#e3bf7a");box(-g-200,-3.5,110,7,"#5a3820");x.restore();box(200,324,200,7,"#0004");box(200,324,200*pow,7,"#f5c84c")}}
+ box(0,0,600,340,grad("#4a1a14","#8a3b2a"));box(22,22,556,296,"#6d1730");const f=x.createRadialGradient(300,170,40,300,170,330);f.addColorStop(0,"#b0345a");f.addColorStop(1,"#80203f");box(30,30,540,280,f);box(165,30,1,280,"#fff3");
+ for(let i=1;i<8;i++)if(i!==4)for(const Y of[11,329])disc(30+i*67.5,Y,2,"#eee");for(let i=1;i<4;i++)for(const X of[11,589])disc(X,30+i*70,2,"#eee");
+ for(const [X,Y] of PK){disc(X,Y,19,"#cfd3dc");disc(X,Y,14,"#08060c")}
+ for(const b of balls){const col=COL[b.n>8?b.n-8:b.n];disc(b.x+3,b.y+3,R,"#0005");disc(b.x,b.y,R,b.n>8?"#fff":col);if(b.n>8)box(b.x-8,b.y-4,16,8,col);if(b.n){disc(b.x,b.y,4.5,"#fff");x.save();x.translate(b.x,b.y);if(tall)x.rotate(-Math.PI/2);x.fillStyle="#111";x.font="700 6px system-ui";x.textAlign="center";x.fillText(b.n,0,2);x.restore()}disc(b.x-3,b.y-3,2.2,"#fff9")}
+ if(!moving&&!(ai&&turn)){const q=balls[0];guide(q);if(hand){x.strokeStyle="#fff";x.setLineDash([4,4]);x.beginPath();x.arc(q.x,q.y,16,0,7);x.stroke();x.setLineDash([])}x.save();x.translate(q.x,q.y);x.rotate(ang);const g=14+pow*40;box(-g-4,-2,4,4,"#9cd");box(-g-100,-2.5,96,5,"#e3bf7a");box(-g-210,-3.5,110,7,"#3a2418");x.restore()}
+ pw.firstChild.style.top=(pow*28)+"%"}
 const at=e=>{const b=c.getBoundingClientRect(),u=(e.clientX-b.left)/sc,v=(e.clientY-b.top)/sc;return tall?[v,340-u]:[u,v]};
 const ready=()=>!moving&&!(ai&&turn)&&!paused&&!$(".ov");
-c.onpointerdown=e=>{if(ready()){aim=at(e);pow=0;c.setPointerCapture(e.pointerId)}};
-c.onpointermove=e=>{if(!aim)return;const [X,Y]=at(e),dx=aim[0]-X,dy=aim[1]-Y,d=Math.hypot(dx,dy);if(d>8){ang=Math.atan2(dy,dx);pow=Math.min(1,d/150)}};
-c.onpointerup=()=>{if(aim&&ready()&&pow>.05)shoot(ang,pow);aim=null};
+let move=false;
+function point(e){const [X,Y]=at(e),q=balls[0];if(move){const nx=Math.max(39,Math.min(165,X)),ny=Math.max(39,Math.min(301,Y));if(balls.every(b=>b===q||Math.hypot(b.x-nx,b.y-ny)>18)){q.x=nx;q.y=ny}}else ang=Math.atan2(Y-q.y,X-q.x)}
+c.onpointerdown=e=>{if(!ready())return;const [X,Y]=at(e),q=balls[0];move=hand&&Math.hypot(X-q.x,Y-q.y)<24;aim=1;c.setPointerCapture(e.pointerId);point(e)};
+c.onpointermove=e=>{if(aim&&ready())point(e)};c.onpointerup=c.onpointercancel=()=>aim=null;
+let pulling=false;const power=e=>{const b=pw.getBoundingClientRect();pow=Math.max(0,Math.min(1,(e.clientY-b.top)/b.height));pc.textContent=Math.round(pow*100)+"%"};
+pw.onpointerdown=e=>{if(!ready())return;pulling=true;pw.setPointerCapture(e.pointerId);power(e)};pw.onpointermove=e=>{if(pulling)power(e)};
+pw.onpointerup=()=>{if(pulling&&ready()&&pow>.05)shoot(ang,pow);pulling=false;pc.textContent="POWER"};pw.onpointercancel=()=>pulling=false;
+function dot(){const d=spin_el.firstChild;d.style.left=50+spin[0]*35+"%";d.style.top=50-spin[1]*35+"%"}
+const spin_el=document.getElementById("spin");
+function english(e){const b=spin_el.getBoundingClientRect();let X=(e.clientX-b.left)/20-1,Y=1-(e.clientY-b.top)/20;const d=Math.max(1,Math.hypot(X,Y));spin=[X/d,Y/d];dot()}
+spin_el.onpointerdown=e=>{if(ready()){spin_el.setPointerCapture(e.pointerId);english(e)}};spin_el.onpointermove=e=>{if(e.buttons&&ready())english(e)};
 addEventListener("keydown",e=>{const f={ArrowLeft:()=>ang-=.02,ArrowRight:()=>ang+=.02,ArrowUp:()=>pow=Math.min(1,pow+.05),ArrowDown:()=>pow=Math.max(.05,pow-.05)," ":()=>ready()&&!$(".ov")&&shoot(ang,pow)}[e.key];if(f){e.preventDefault();f()}});
-function menu(){document.querySelectorAll(".ov").forEach(o=>o.remove());const o=overlay("8 Ball","<p>Drag back and release to shoot. Arrows and Space work too.</p>","Play the AI",()=>{ai=true;reset()}),b=document.createElement("button");b.textContent="Play a friend";b.onclick=()=>{o.remove();ai=false;reset()};o.querySelector("button").after(b)}
-const mb=document.createElement("button");mb.textContent="Mode";mb.onclick=()=>{paused=false;moving=false;menu();mb.blur()};$("nav").append(mb);
+function menu(){document.querySelectorAll(".ov").forEach(o=>o.remove());const o=overlay("8 Ball","<p>Drag on the table to aim. Pull the power bar down and release to shoot. Move the dot on the white ball for spin.</p>","Play the AI",()=>{ai=true;reset()}),b=document.createElement("button");b.textContent="Play a friend";b.onclick=()=>{o.remove();ai=false;reset()};o.querySelector("button").after(b)}
+const mb=document.createElement("button");mb.textContent="Mode";mb.onclick=()=>{paused=false;moving=false;menu();mb.blur()};$("nav").append(mb);[...$("nav").children].find(b=>/(Dark|Light) mode/.test(b.textContent))?.remove();
 reset();fit();addEventListener("resize",fit);(function loop(){if(moving&&!paused&&!$(".ov"))step();draw();requestAnimationFrame(loop)})();menu();</script></main></body></html>
