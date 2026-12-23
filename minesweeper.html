@@ -11,7 +11,7 @@ function tap(c){if(over||c.open||paused)return;if(flagging)return flag(c);if(c.f
  if(!started){started=true;const safe=[c,...near(c.i)];let m=10;while(m){const k=cells[Math.random()*81|0];if(!k.mine&&!safe.includes(k)){k.mine=true;m--}}for(const k of cells)k.n=near(k.i).filter(v=>v.mine).length}
  open(c);
  if(c.mine){cells.forEach(k=>k.mine&&(k.open=true));sfx("boom");shake();end("Boom!")}
- else if(cells.filter(k=>k.open).length===71){best=best?Math.min(best,secs):secs;save("mineBest",best);sfx("win");end("Board cleared!")}
+ else if(cells.filter(k=>k.open).length===71){best=best?Math.min(best,secs):secs;save("mineBest",best);earn(100);sfx("win");end("Board cleared!")}
  else{sfx("dig");info()}
  paint()}
 function reset(){clearTimeout(ending);g.innerHTML="";started=over=false;secs=0;cells=Array.from({length:81},(_,i)=>{const c={i,n:0,el:document.createElement("button")};let hold,long;

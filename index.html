@@ -5,8 +5,11 @@ const games=[
  {type:"Racing",name:"Lane Racer",info:"Dodge traffic as it speeds up",file:"racing.html",icon:"M7 14l3-8h12l3 8M5 14h22v9H5zM8 23v3M24 23v3M9 18h3M20 18h3"},
  {type:"Puzzle",name:"Tetris",info:"Stack blocks and clear lines",file:"tetris.html",icon:"M4 10h24v7H20v7h-8v-7H4zM12 10v7M20 10v7M12 17h8"},
  {type:"Puzzle",name:"Minesweeper",info:"Clear the board without hitting a mine",file:"minesweeper.html",icon:"M16 9a7 7 0 100 14 7 7 0 000-14zM16 4v5M16 23v5M4 16h5M23 16h5"},
+ {type:"Casino",name:"Mines",info:"Find gems, cash out before a mine",file:"mines.html",icon:"M16 4l10 12-10 12L6 16z"},
+ {type:"Casino",name:"Plinko",info:"Drop a ball into a multiplier",file:"plinko.html",icon:"M16 6h.1M10 15h.1M22 15h.1M4 25h.1M16 25h.1M28 25h.1"},
+ {type:"Casino",name:"Slide",info:"Pick a target and watch it slide",file:"slide.html",icon:"M3 10h26v12H3zM16 5v22"},
  {type:"Cards",name:"Blackjack",info:"Get closer to 21 than the dealer",file:"blackjack.html",icon:"M9 4h14v24H9zM16 11l4 5-4 5-4-5z"}
 ];
 for(const t of [...new Set(games.map(g=>g.type))])
- hub.innerHTML+=`<h2>${t}</h2><div class="list">`+games.filter(g=>g.type===t).map(g=>`<a href="${g.file}"><svg viewBox="0 0 32 32"><path d="${g.icon}"/></svg><span>${g.name}<small>${g.info}</small><small>${({racing:"racerBest",tetris:"tetrisBest",blackjack:"bjBest",minesweeper:"mineBest"})[g.file.split(".")[0]]&&load({racing:"racerBest",tetris:"tetrisBest",blackjack:"bjBest",minesweeper:"mineBest"}[g.file.split(".")[0]],"")?"Best: "+load({racing:"racerBest",tetris:"tetrisBest",blackjack:"bjBest",minesweeper:"mineBest"}[g.file.split(".")[0]],"")+({blackjack:" wins in a row",minesweeper:"s"}[g.file.split(".")[0]]||" points"):"Not played yet"}</small></span></a>`).join("")+`</div>`;
+ hub.innerHTML+=`<h2>${t}</h2><div class="list">`+games.filter(g=>g.type===t).map(g=>`<a href="${g.file}"><svg viewBox="0 0 32 32"><path d="${g.icon}"/></svg><span>${g.name}<small>${g.info}</small><small>${({racing:"racerBest",tetris:"tetrisBest",blackjack:"bjBest",minesweeper:"mineBest"})[g.file.split(".")[0]]&&load({racing:"racerBest",tetris:"tetrisBest",blackjack:"bjBest",minesweeper:"mineBest"}[g.file.split(".")[0]],"")?"Best: "+load({racing:"racerBest",tetris:"tetrisBest",blackjack:"bjBest",minesweeper:"mineBest"}[g.file.split(".")[0]],"")+({blackjack:" wins in a row",minesweeper:"s"}[g.file.split(".")[0]]||" points"):g.type==="Casino"?"Play coins":"Not played yet"}</small></span></a>`).join("")+`</div>`;
 </script></main></body></html>

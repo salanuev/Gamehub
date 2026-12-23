@@ -8,7 +8,7 @@ function tick(t){if(!on)return;const d=paused?0:Math.min((t-last)/1000,.05);last
  if(gap<=0){cars.push({l:Math.random()*3|0,y:-90,c:["#ff6b5e","#f5c84c","#5fd08a","#b07cf0"][Math.random()*4|0]});gap=220}
  for(const k of cars){k.y+=v*d;if(!k.done&&k.y>400){k.done=1;passed++;noise(.25,600,muted?0:.3,0,200)}}
  cars=cars.filter(k=>k.y<420);px+=(lane*100+25-px)*Math.min(1,d*18);engine(55+v/5,paused?0:.12);draw();
- if(cars.some(k=>Math.abs(k.l*100+25-px)<48&&k.y>245&&k.y<395)){on=false;engine(50,0);sfx("crash");shake();best=Math.max(best,score|0);save("racerBest",best);overlay("Crashed",`<p>Score ${score|0} · Best ${best} · Cars passed ${passed}</p>`,"Race again",start);return}
+ if(cars.some(k=>Math.abs(k.l*100+25-px)<48&&k.y>245&&k.y<395)){on=false;engine(50,0);sfx("crash");shake();best=Math.max(best,score|0);save("racerBest",best);earn(score/10);overlay("Crashed",`<p>Score ${score|0} · Best ${best} · Cars passed ${passed}</p>`,"Race again",start);return}
  s.textContent=`Score ${score|0} · ${v/2|0} mph · Best ${best}`;raf=requestAnimationFrame(tick)}
 function start(){lane=1;px=125;cars=[];score=gap=passed=0;on=true;last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}
 function move(n){const to=Math.max(0,Math.min(2,lane+n));if(on&&!paused&&to!==lane){lane=to;sfx("swerve")}}

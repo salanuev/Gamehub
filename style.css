@@ -8,7 +8,7 @@ a{color:var(--accent);text-decoration:none}
 .list{background:var(--card);border-radius:16px;overflow:hidden}
 .list a{display:flex;align-items:center;gap:14px;padding:16px;color:var(--ink);border-top:1px solid var(--line)}
 .list a:first-child{border:0}
-.list svg{width:30px;height:30px;flex:none;fill:none;stroke:var(--accent);stroke-width:1.6}
+.list svg{stroke-linecap:round;width:30px;height:30px;flex:none;fill:none;stroke:var(--accent);stroke-width:1.6}
 .list span{flex:1}.list small{display:block;color:var(--mute)}
 button{font:inherit;font-weight:600;border:0;border-radius:14px;padding:14px;background:var(--accent);color:var(--bg);flex:1}
 button:disabled{opacity:.35}
@@ -21,3 +21,5 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;text-align:left;ali
 kbd{font:600 13px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:2px 7px;white-space:nowrap}
 .row button small{display:block;font-size:12px;opacity:.75;font-weight:500}
 canvas{border-radius:16px;touch-action:none}
+#bal{font-weight:700;margin-right:auto}nav a{margin-right:6px}
+.bet{display:flex;gap:8px;align-items:center;margin-top:10px}.bet input{flex:1;min-width:0;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}.bet button{flex:none;padding:10px 16px;background:var(--card);color:var(--ink)}

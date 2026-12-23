@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>Mines</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Mines</h1><div class="status">Pick your mines, then bet.</div><div id="g"></div><div class="row"><button id="m">Mines: 3</button><button id="go">Bet (Space)</button></div><style>#g{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}#g button{aspect-ratio:1;padding:0;background:var(--line);color:var(--ink);font-size:26px}#g .gem{background:#22a06b;color:#fff}#g .bomb{background:#ef4444;color:#fff}</style><script src="ui.js"></script><script>
+bar(true,()=>reset());betBox();
+let live=false,bombs,wager,picks,mult,count=3;
+const s=$(".status");
+function reset(){live=false;m.disabled=false;go.textContent="Bet (Space)";s.textContent="Pick your mines, then bet.";g.innerHTML="";for(let i=0;i<25;i++){const b=document.createElement("button");b.onclick=()=>pick(i,b);g.append(b)}}
+function finish(t){live=false;m.disabled=false;go.textContent="Bet (Space)";s.textContent=t;[...g.children].forEach((b,i)=>{if(bombs.has(i)){b.className="bomb";b.textContent="✕"}})}
+function pick(i,b){if(!live||paused||b.className)return;if(bombs.has(i)){sfx("boom");shake();return finish(`Boom. You lost ${wager}.`)}
+ b.className="gem";b.textContent="◆";mult*=(25-picks)/(25-count-picks);picks++;tone(500+picks*60,.15);go.textContent=`Cash out ${Math.floor(wager*mult)}`;s.textContent=`${mult.toFixed(2)}× · ${picks} safe`;if(picks===25-count)cash()}
+function cash(){earn(wager*mult);sfx("win");finish(`Cashed out ${Math.floor(wager*mult)} at ${mult.toFixed(2)}×`)}
+go.onclick=()=>{if(paused)return;if(live){if(picks)cash();return}reset();wager=takeBet();if(!wager)return;live=true;m.disabled=true;picks=0;mult=.97;count=+m.dataset.n||3;bombs=new Set();while(bombs.size<count)bombs.add(Math.random()*25|0);sfx("card");go.textContent="Pick a tile";s.textContent="Find the gems."};
+m.onclick=()=>{count=count===3?5:count===5?10:3;m.dataset.n=count;m.textContent="Mines: "+count;sfx("flag")};
+addEventListener("keydown",e=>{if(e.key===" "){e.preventDefault();if(!paused&&!$(".ov"))go.click()}});reset();</script></main></body></html>

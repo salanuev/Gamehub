@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>Slide</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Slide</h1><div class="status">Set a target, then bet. You win if the slide lands at or above it.</div><canvas id="c" width="340" height="120" style="width:100%"></canvas><div class="bet">Target × <input id="tg" type="number" inputmode="decimal" min="1.1" step="0.1" value="2"></div><div class="row"><button id="go">Slide (Space)</button></div><script src="ui.js"></script><script>
+bar(true,()=>{cancelAnimationFrame(raf);go.disabled=false;s.textContent="Set a target, then bet."});betBox();
+const x=c.getContext("2d"),s=$(".status");let raf,strip=[],pos=0;
+const roll=()=>Math.min(100,Math.max(1,Math.floor(96/(1-Math.random()))/100));
+for(let i=0;i<40;i++)strip.push(roll());
+function draw(){x.fillStyle="#262a3c";x.fillRect(0,0,340,120);x.font="700 17px system-ui";x.textAlign="center";strip.forEach((v,i)=>{const X=170+(i-pos)*90;if(X<-50||X>390)return;x.fillStyle=v>=10?"#f5c84c":v>=2?"#22a06b":"#4a5170";x.beginPath();x.roundRect(X-42,25,84,70,10);x.fill();x.fillStyle="#fff";x.fillText(v.toFixed(2)+"×",X,66)});x.fillStyle="#ff6b5e";x.fillRect(168,8,4,104)}
+go.onclick=()=>{if(paused||go.disabled)return;const t=+tg.value;if(!(t>=1.1&&t<=100)){s.textContent="Target must be 1.1 to 100.";return}const b=takeBet();if(!b)return;go.disabled=true;
+ strip=strip.slice(Math.round(pos)-2<0?0:Math.round(pos)-2,Math.round(pos)+3);const from=Math.min(2,Math.round(pos));while(strip.length<40)strip.push(roll());const end=32,res=strip[end];let p=0,seen=from;s.textContent="Sliding…";
+ (function step(){if(!paused)p=Math.min(1,p+.006);pos=from+(end-from)*(1-(1-p)**3);if(Math.round(pos)!==seen){seen=Math.round(pos);tone(900,.03,0,"square",.05)}draw();if(p<1){raf=requestAnimationFrame(step);return}
+  const win=res>=t;if(win)earn(b*t);sfx(win?"win":"lose");s.textContent=win?`${res.toFixed(2)}× · you won ${Math.floor(b*t)}`:`${res.toFixed(2)}× · you lost ${b}`;go.disabled=false})()};
+addEventListener("keydown",e=>{if(e.key===" "){e.preventDefault();if(!paused&&!$(".ov"))go.click()}});draw();</script></main></body></html>

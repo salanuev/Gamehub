@@ -18,5 +18,11 @@ function bar(canPause,restart){const n=document.createElement("nav"),add=(t,f)=>
  add(()=>muted?"Sound off":"Sound on",()=>{muted=!muted;save("muted",muted?"1":"0")});
  const dark=()=>theme?theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
  add(()=>dark()?"Light mode":"Dark mode",()=>{theme=dark()?"light":"dark";save("theme",theme);document.documentElement.style.colorScheme=theme});
- $("main").prepend(n);
+ n.firstChild.insertAdjacentHTML("afterend",'<span id="bal"></span>');$("main").prepend(n);showCoins();
  if(canPause){addEventListener("keydown",e=>{if(e.key==="p"||e.key==="Escape")pause()});document.addEventListener("visibilitychange",()=>{if(document.hidden&&!paused)pause()})}}
+let coins=+load("coins",1000);
+function showCoins(){const e=$("#bal");if(e)e.textContent=`● ${coins.toLocaleString()}`}
+function earn(n){coins+=Math.floor(n);save("coins",coins);showCoins()}
+function betBox(){$(".status").insertAdjacentHTML("beforebegin",'<div class="bet">Bet <input id="amt" type="number" inputmode="numeric" min="1" value="50"><button onclick="amt.value=Math.max(1,amt.value>>1)">½</button><button onclick="amt.value=amt.value*2">2×</button></div>')}
+function takeBet(){if(coins<10){earn(500);alertLine("Free refill: 500 coins. ")}const b=Math.floor(+amt.value);if(!(b>0&&b<=coins)){alertLine("Not enough coins for that bet.");return 0}earn(-b);return b}
+function alertLine(t){$(".status").textContent=t}
