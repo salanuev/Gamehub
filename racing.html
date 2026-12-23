@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>Lane Racer</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Lane Racer</h1><div class="status" id="s"></div><canvas id="c" width="300" height="420" style="display:block;width:100%;max-height:56vh;object-fit:contain"></canvas><div class="row"><button id="l">◀ Left<small>← or A</small></button><button id="r">Right ▶<small>→ or D</small></button></div><script src="ui.js"></script><script>
+bar(true,()=>start());let raf;
+const x=c.getContext("2d");let lane=1,px=125,cars=[],score=0,on=false,last=0,gap=0,passed=0,best=+load("racerBest",0),eng,vol;
+function engine(f,v){if(!eng){if(!v)return;const a=audio();eng=a.createOscillator();vol=a.createGain();const lp=a.createBiquadFilter();eng.type="sawtooth";lp.frequency.value=380;eng.connect(lp).connect(vol).connect(a.destination);eng.start()}eng.frequency.value=f;vol.gain.value=muted?0:v}
+function car(X,y,col){x.fillStyle="#0008";for(const w of[-4,44])for(const h of[10,52])x.fillRect(X+w,y+h,10,18);x.fillStyle=col;x.beginPath();x.roundRect(X,y,50,80,14);x.fill();x.fillStyle="#0007";x.fillRect(X+8,y+18,34,16);x.fillRect(X+10,y+56,30,10)}
+function draw(){x.fillStyle="#262a3c";x.fillRect(0,0,300,420);x.fillStyle="#fff6";for(let i=-1;i<8;i++)for(const a of[98,198])x.fillRect(a,i*60+(score*14%60),4,30);for(let i=-1;i<15;i++){x.fillStyle=i%2?"#ff6b5e":"#fff";x.fillRect(0,i*30+(score*14%60),7,30);x.fillRect(293,i*30+(score*14%60),7,30)}cars.forEach(k=>car(k.l*100+25,k.y,k.c));car(px,320,"#8aa0ff")}
+function tick(t){if(!on)return;const d=paused?0:Math.min((t-last)/1000,.05);last=t;score+=d*10;const v=210+score*2;gap-=v*d;
+ if(gap<=0){cars.push({l:Math.random()*3|0,y:-90,c:["#ff6b5e","#f5c84c","#5fd08a","#b07cf0"][Math.random()*4|0]});gap=220}
+ for(const k of cars){k.y+=v*d;if(!k.done&&k.y>400){k.done=1;passed++;noise(.25,600,muted?0:.3,0,200)}}
+ cars=cars.filter(k=>k.y<420);px+=(lane*100+25-px)*Math.min(1,d*18);engine(55+v/5,paused?0:.12);draw();
+ if(cars.some(k=>Math.abs(k.l*100+25-px)<48&&k.y>245&&k.y<395)){on=false;engine(50,0);sfx("crash");shake();best=Math.max(best,score|0);save("racerBest",best);overlay("Crashed",`<p>Score ${score|0} · Best ${best} · Cars passed ${passed}</p>`,"Race again",start);return}
+ s.textContent=`Score ${score|0} · ${v/2|0} mph · Best ${best}`;raf=requestAnimationFrame(tick)}
+function start(){lane=1;px=125;cars=[];score=gap=passed=0;on=true;last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}
+function move(n){const to=Math.max(0,Math.min(2,lane+n));if(on&&!paused&&to!==lane){lane=to;sfx("swerve")}}
+l.onpointerdown=()=>move(-1);r.onpointerdown=()=>move(1);
+addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(k==="arrowleft"||k==="a")move(-1);if(k==="arrowright"||k==="d")move(1)});
+document.addEventListener("pausechange",()=>engine(55,0));
+draw();overlay("Lane Racer","<p>Dodge traffic. It gets faster.</p>"+keys([["← A","Steer left"],["→ D","Steer right"],["P Esc","Pause"]]),"Start engine",start);
+</script></main></body></html>

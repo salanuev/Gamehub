@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>Tetris</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Tetris</h1><div class="status" id="s"></div><div style="display:flex;justify-content:center;align-items:flex-start;gap:14px"><canvas id="c" width="200" height="400" style="height:46vh;border-radius:0;border:2px solid var(--mute)"></canvas><div style="text-align:center;color:var(--mute)">Next<canvas id="n" width="80" height="80" style="display:block;width:80px;margin-top:6px;border-radius:0;background:#262a3c"></canvas></div></div><div class="row"><button id="l">◀<small>←</small></button><button id="t">Turn<small>↑</small></button><button id="r">▶<small>→</small></button></div><div class="row"><button id="d">Down<small>↓</small></button><button id="h">Drop<small>Space</small></button></div><script src="ui.js"></script><script>
+bar(true,()=>start());
+const x=c.getContext("2d"),SH=["1111","11,11","010,111","100,111","001,111","110,011","011,110"],COL=["#4dd4e8","#f5c84c","#b07cf0","#5b7cfa","#f59a4c","#ff6b5e","#5fd08a"];
+let grid,p,next,lines,score,on=false,timer,best=+load("tetrisBest",0);
+const each=(m,f)=>m.forEach((row,j)=>row.forEach((v,i)=>v&&f(i,j)));
+const fits=(m,X,Y)=>{let ok=true;each(m,(i,j)=>{const a=X+i,b=Y+j;if(a<0||a>9||b>19||grid[b][a])ok=false});return ok};
+const piece=()=>{const k=Math.random()*7|0;return{m:SH[k].split(",").map(r=>[...r].map(Number)),k,x:3,y:0}};
+function draw(){x.fillStyle="#262a3c";x.fillRect(0,0,200,400);x.fillStyle="#ffffff1f";for(let i=20;i<200;i+=20)x.fillRect(i,0,1,400);for(let j=20;j<400;j+=20)x.fillRect(0,j,200,1);const sq=(i,j,k,a=1)=>{x.globalAlpha=a;x.fillStyle=COL[k];x.fillRect(i*20+1,j*20+1,18,18);x.globalAlpha=1};grid.forEach((row,j)=>row.forEach((v,i)=>v&&sq(i,j,v-1)));if(p){let g=p.y;while(fits(p.m,p.x,g+1))g++;each(p.m,(i,j)=>{sq(p.x+i,g+j,p.k,.25);sq(p.x+i,p.y+j,p.k)})}}
+function info(){s.textContent=`Score ${score} · Lines ${lines} · Best ${best}`;const y=n.getContext("2d"),m=next.m,X=(80-m[0].length*18)/2,Y=(80-m.length*18)/2;y.clearRect(0,0,80,80);y.fillStyle=COL[next.k];each(m,(i,j)=>y.fillRect(X+i*18+1,Y+j*18+1,16,16))}
+function spawn(){p=next;next=piece();info();if(!fits(p.m,p.x,p.y)){on=false;clearInterval(timer);sfx("lose");shake();best=Math.max(best,score);save("tetrisBest",best);overlay("Game over",`<p>Score ${score} · Best ${best}</p>`,"Play again",start)}}
+function speed(){clearInterval(timer);timer=setInterval(down,Math.max(110,650-lines*15))}
+function lock(){each(p.m,(i,j)=>grid[p.y+j][p.x+i]=p.k+1);const keep=grid.filter(r=>r.some(v=>!v)),n=20-keep.length;while(keep.length<20)keep.unshift(Array(10).fill(0));grid=keep;if(n){lines+=n;score+=[0,100,300,500,800][n];sfx("win");shake();speed()}else sfx("drop");spawn()}
+const live=()=>on&&!paused;
+function down(){if(!live())return;fits(p.m,p.x,p.y+1)?p.y++:lock();draw()}
+function drop(){if(!live())return;while(fits(p.m,p.x,p.y+1)){p.y++;score+=2}lock();draw()}
+function side(n){if(live()&&fits(p.m,p.x+n,p.y)){p.x+=n;sfx("move");draw()}}
+function turn(){if(!live())return;const m=p.m[0].map((_,i)=>p.m.map(r=>r[i]).reverse());for(const k of[0,-1,1,-2,2])if(fits(m,p.x+k,p.y)){p.m=m;p.x+=k;sfx("turn");draw();break}}
+function start(){grid=Array.from({length:20},()=>Array(10).fill(0));lines=score=0;on=true;next=piece();spawn();speed();draw()}
+l.onclick=()=>side(-1);r.onclick=()=>side(1);t.onclick=turn;d.onclick=down;h.onclick=drop;
+let sx,sy;c.onpointerdown=e=>{sx=e.clientX;sy=e.clientY};c.onpointerup=e=>{const X=e.clientX-sx,Y=e.clientY-sy;if(Math.abs(X)<15&&Math.abs(Y)<15)turn();else if(Y>60&&Y>Math.abs(X))drop();else side(Math.sign(X))};
+addEventListener("keydown",e=>{const f={ArrowLeft:()=>side(-1),ArrowRight:()=>side(1),ArrowUp:turn,ArrowDown:down," ":drop}[e.key];if(f){e.preventDefault();f()}});
+overlay("Tetris","<p>Fill rows to clear them.</p>"+keys([["← →","Move (or swipe)"],["↑","Turn (or tap board)"],["↓","Down one"],["Space","Drop (or swipe down)"],["P Esc","Pause"]]),"Play",start);
+</script></main></body></html>

@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>Minesweeper</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Minesweeper</h1><div class="status" id="s"></div><div id="g"></div><div class="row"><button id="mode">Mode: Dig<small>F</small></button></div><style>#g{display:grid;grid-template-columns:repeat(9,1fr);gap:3px}#g button{aspect-ratio:1;padding:0;border-radius:6px;background:var(--line);color:var(--ink);min-width:0;-webkit-touch-callout:none}#g button.open{background:var(--card);animation:pop .25s}@keyframes pop{from{transform:scale(.6)}}</style><script src="ui.js"></script><script>
+bar(true,()=>reset());let ending;
+let cells,started,over,flagging=false,secs,best=+load("mineBest",0);
+const near=i=>cells.filter((_,j)=>j!==i&&Math.abs(j%9-i%9)<2&&Math.abs((j/9|0)-(i/9|0))<2);
+function info(t){s.textContent=t||`Mines left ${10-cells.filter(c=>c.flag).length} · Time ${secs}s · Best ${best||"–"}`}
+function paint(){for(const c of cells){c.el.className=c.open?"open":"";c.el.textContent=c.open?(c.mine?"✕":c.n||""):c.flag?"⚑":"";c.el.style.color=["","#3b82f6","#22a06b","#ef4444","#a855f7"][c.n]||""}}
+function open(c){if(c.open||c.flag)return;c.open=true;if(!c.mine&&!c.n)near(c.i).forEach(open)}
+function flag(c){if(over||c.open||paused)return;c.flag=!c.flag;sfx("flag");paint();info()}
+function end(title){over=true;info(title);ending=setTimeout(()=>overlay(title,`<p>Time ${secs}s</p>`,"Play again",reset),900)}
+function tap(c){if(over||c.open||paused)return;if(flagging)return flag(c);if(c.flag)return;
+ if(!started){started=true;const safe=[c,...near(c.i)];let m=10;while(m){const k=cells[Math.random()*81|0];if(!k.mine&&!safe.includes(k)){k.mine=true;m--}}for(const k of cells)k.n=near(k.i).filter(v=>v.mine).length}
+ open(c);
+ if(c.mine){cells.forEach(k=>k.mine&&(k.open=true));sfx("boom");shake();end("Boom!")}
+ else if(cells.filter(k=>k.open).length===71){best=best?Math.min(best,secs):secs;save("mineBest",best);sfx("win");end("Board cleared!")}
+ else{sfx("dig");info()}
+ paint()}
+function reset(){clearTimeout(ending);g.innerHTML="";started=over=false;secs=0;cells=Array.from({length:81},(_,i)=>{const c={i,n:0,el:document.createElement("button")};let hold,long;
+ c.el.onpointerdown=()=>{long=false;hold=setTimeout(()=>{long=true;flag(c)},400)};c.el.onpointerup=c.el.onpointerleave=c.el.onpointercancel=()=>clearTimeout(hold);
+ c.el.onclick=()=>long?long=false:tap(c);c.el.oncontextmenu=e=>{e.preventDefault();clearTimeout(hold);if(!long){long=e.button!==2;flag(c)}};g.append(c.el);return c});info()}
+setInterval(()=>{if(started&&!over&&!paused){secs++;info()}},1000);
+mode.onclick=()=>{flagging=!flagging;mode.firstChild.textContent="Mode: "+(flagging?"Flag":"Dig");sfx("turn")};
+addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(!paused&&k==="f")mode.click();});
+reset();overlay("Minesweeper","<p>Numbers show how many mines touch a square.</p>"+keys([["Tap","Dig"],["Hold","Flag (or right-click)"],["F","Switch dig/flag"],["R","Restart"],["P Esc","Pause"]]),"Play");
+</script></main></body></html>

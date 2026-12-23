@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>Blackjack</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Blackjack</h1><h2 id="dt">Dealer</h2><div class="hand" id="dh"></div><h2 id="pt">You</h2><div class="hand" id="ph"></div><div class="status" id="s"></div><div class="row"><button id="hit">Hit<small>H</small></button><button id="stand">Stand<small>S</small></button><button id="deal">Deal<small>D</small></button></div><style>.hand{display:flex;flex-wrap:wrap;gap:8px;min-height:104px;padding:4px}.pc{width:66px;height:96px;border-radius:10px;background:#fff;color:#151a2d;box-shadow:0 3px 8px #0004;display:grid;place-items:center;font-size:24px;font-weight:600;animation:in .3s ease-out}.red{color:#d6334c}.hide{background:repeating-linear-gradient(45deg,#3b5bdb 0 6px,#5b7cfa 6px 12px)}@keyframes in{from{transform:translate(120px,-90px) rotate(25deg);opacity:0}}</style><script src="ui.js"></script><script>
+bar(true,()=>{streak=0;start()});let round=0;
+let deck,me,dealer,busy=true,streak=0,best=+load("bjBest",0);
+const wait=ms=>new Promise(res=>{const id=round,step=()=>setTimeout(()=>{if(id===round)paused?step():res()},ms);step()});
+function total(h){let t=0,a=0;for(const [r] of h){if(r==="A"){a++;t+=11}else t+=isNaN(r)?10:+r}while(t>21&&a--)t-=10;return t}
+function add(el,c){const d=document.createElement("div");d.className="pc"+(c?"♥♦".includes(c[1])?" red":"":" hide");d.textContent=c?c[0]+c[1]+"\uFE0E":"";el.append(d);sfx("card");return d}
+function set(on){busy=!on;hit.disabled=stand.disabled=!on}
+async function give(h,el,label,name){h.push(deck.pop());add(el,h.at(-1));label.textContent=`${name}: ${total(h)}`;await wait(350)}
+async function start(){round++;set(false);deal.disabled=true;ph.innerHTML=dh.innerHTML="";s.textContent="Shuffling…";for(let i=0;i<5;i++)noise(.08,2500,muted?0:.3,i*.07);await wait(500);
+ deck=[];for(const u of"♠♥♦♣")for(const r of["A",2,3,4,5,6,7,8,9,10,"J","Q","K"])deck.push([r,u]);for(let i=51;i;i--){const j=Math.random()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}
+ me=[];dealer=[];dt.textContent="Dealer";await give(me,ph,pt,"You");dealer.push(deck.pop());add(dh,dealer[0]);await wait(350);await give(me,ph,pt,"You");dealer.push(deck.pop());add(dh);
+ if(total(me)===21)return natural();s.textContent="Hit or stand?";set(true)}
+function natural(){dh.lastChild.remove();add(dh,dealer[1]);dt.textContent="Dealer: "+total(dealer);const tie=total(dealer)===21;if(!tie)streak++;best=Math.max(best,streak);save("bjBest",best);sfx(tie?"flag":"win");s.textContent=`${tie?"You both have Blackjack. Push.":"Blackjack! You win."} Streak ${streak} · Best ${best}`;deal.disabled=false}
+async function finish(){set(false);s.textContent="Dealer's turn…";await wait(400);dh.lastChild.remove();add(dh,dealer[1]);dt.textContent="Dealer: "+total(dealer);await wait(500);
+ const p=total(me);while(p<=21&&total(dealer)<17)await give(dealer,dh,dt,"Dealer");const d=total(dealer);
+ const win=p<=21&&(d>21||p>d),tie=p<=21&&p===d;streak=win?streak+1:tie?streak:0;best=Math.max(best,streak);save("bjBest",best);
+ sfx(win?"win":tie?"flag":"lose");if(p>21)shake();s.textContent=`${p>21?"Bust.":win?"You win!":tie?"Push.":"Dealer wins."} Streak ${streak} · Best ${best}`;deal.disabled=false}
+hit.onclick=async()=>{if(busy||paused)return;set(false);await give(me,ph,pt,"You");total(me)>=21?finish():set(true)};
+stand.onclick=()=>{if(!busy&&!paused)finish()};
+deal.onclick=()=>{if(!deal.disabled&&!paused){deal.disabled=true;start()}};
+addEventListener("keydown",e=>{const b={h:hit,s:stand,d:deal}[e.key.toLowerCase()];if(b&&!b.disabled)b.click()});
+set(false);deal.disabled=true;overlay("Blackjack","<p>Beat the dealer without passing 21. Dealer stands on 17.</p>"+keys([["H","Hit: take a card"],["S","Stand: keep your hand"],["D","Deal a new round"],["P Esc","Pause"]]),"Deal me in",start);
+</script></main></body></html>
