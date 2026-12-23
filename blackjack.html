@@ -23,7 +23,11 @@ kbd{font:600 13px ui-monospace,monospace;border:1px solid var(--line);border-bot
 canvas{border-radius:16px;touch-action:none}
 #bal{font-weight:700;margin-right:auto}nav a{margin-right:6px}
 .bet{display:flex;gap:8px;align-items:center;margin-top:10px}.bet input{flex:1;min-width:0;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}.bet button{flex:none;padding:10px 16px;background:var(--card);color:var(--ink)}
-</style></head><body><main><h1>Blackjack</h1><button id="st" style="width:100%;background:var(--card);color:var(--ink);padding:8px">Live stats: off</button><div id="stats" hidden></div><h2 id="dt">Dealer</h2><div class="hand" id="dh"></div><h2>You</h2><div id="ph"></div><div class="status"></div><div class="row"><button id="hit">Hit<small>H</small></button><button id="stand">Stand<small>S</small></button><button id="dbl">Double<small>X</small></button><button id="spl">Split<small>V</small></button></div><div class="row"><button id="deal">Deal<small>D</small></button></div><style>.hand{display:flex;flex-wrap:wrap;gap:6px;min-height:100px;padding:4px}#ph{display:flex;flex-wrap:wrap;gap:8px;min-height:130px}.box{border:2px solid transparent;border-radius:14px;padding:4px}.box.on{border-color:#f5c84c}.box .hand{flex-wrap:nowrap}.box .pc+.pc{margin-left:-14px}.pc{width:62px;height:92px;border-radius:10px;background:#fff;color:#151a2d;box-shadow:0 3px 8px #0004;display:grid;place-items:center;font-size:23px;font-weight:600}.pc.new{animation:in .34s cubic-bezier(.2,.7,.3,1)}.red{color:#d6334c}.hide{background:repeating-linear-gradient(45deg,#3b5bdb 0 6px,#5b7cfa 6px 12px)}@keyframes in{from{transform:translate(120px,-90px) rotate(25deg);opacity:0}}#stats{background:var(--card);border-radius:14px;padding:10px 14px;margin-top:8px;font-size:14px}#stats svg{width:100%;height:50px}</style><script>const $=s=>document.querySelector(s);
+</style></head><body><main><h1>Blackjack</h1><div id="panel" hidden><div id="grip"><span>⠿ Live Stats</span><button id="cls" aria-label="Close">×</button></div><div id="stats"></div></div><h2 id="dt">Dealer</h2><div class="hand" id="dh"></div><h2>You</h2><div id="ph"></div><div class="status"></div><div class="row"><button id="hit">Hit</button><button id="stand">Stand</button><button id="dbl">Double</button><button id="spl">Split</button></div><div class="row"><button id="deal">Deal</button></div><div class="row"><button id="st" style="background:var(--card);color:var(--ink)">Live stats: off</button></div><style>.hand{display:flex;flex-wrap:wrap;gap:8px;min-height:132px;padding:4px}#ph{display:flex;flex-wrap:wrap;gap:8px;min-height:162px}.box{border:2px solid transparent;border-radius:14px;padding:4px}.box.on{border-color:var(--accent)}.box .hand{flex-wrap:nowrap}.box .pc+.pc{margin-left:-46px}.box:only-child .pc+.pc{margin-left:8px}.box:only-child .pc:nth-child(n+5),.box:only-child .pc:first-child:nth-last-child(n+5)~.pc{margin-left:-36px}
+.pc{width:82px;height:124px;flex:none;border-radius:8px;background:#fff;color:#000;box-shadow:0 4px 12px #0006;border:1px solid #0002;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 34px/1 Georgia,"Times New Roman",serif}.pc i{font-style:normal;font-size:36px;margin-top:6px}.pc.new{animation:in .34s cubic-bezier(.2,.7,.3,1)}.pc.red{color:#a72a2a}.pc.hide{background:repeating-linear-gradient(45deg,#3b5bdb 0 6px,#5b7cfa 6px 12px);border:4px solid #fff}@keyframes in{from{transform:translate(120px,-90px) rotate(25deg);opacity:0}}
+#panel{position:fixed;z-index:5;width:min(300px,calc(100vw - 16px));background:var(--card);border:1px solid var(--accent);border-radius:14px;box-shadow:0 12px 36px #0008;overflow:hidden}
+#grip{display:flex;align-items:center;padding:8px 10px 8px 14px;font-weight:700;cursor:grab;touch-action:none;border-bottom:1px solid var(--line)}#grip span{flex:1}#grip button{flex:none;background:none;color:var(--ink);padding:2px 10px;font-size:22px}
+#stats{padding:10px 14px;font-size:14px}#stats svg{width:100%;height:80px}</style><script>const $=s=>document.querySelector(s);
 const load=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 let muted=load("muted","0")==="1",paused=false,ac,theme=load("theme","");
 if(theme)document.documentElement.style.colorScheme=theme;
@@ -33,18 +37,17 @@ function noise(d,freq,vol,at=0,to=freq){const a=audio(),t=a.currentTime+at,n=a.c
 const SFX={card:()=>noise(.14,3500,.5,0,1200),move:()=>tone(240,.05),turn:()=>tone(420,.08,0,"triangle",.15,640),drop:()=>{tone(120,.15,0,"sine",.5,40);noise(.08,500,.3)},swerve:()=>noise(.18,900,.35,0,2200),crash:()=>{noise(.7,900,.9,0,80);tone(110,.5,0,"sawtooth",.3,30)},boom:()=>{noise(1,400,1,0,50);tone(80,.8,0,"sine",.5,25)},flag:()=>tone(700,.09,0,"square",.07),dig:()=>noise(.09,1400,.35),win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,i*.1)),lose:()=>[300,220,150].forEach((f,i)=>tone(f,.25,i*.16))};
 function sfx(n){if(!muted&&!(navigator.userActivation&&!navigator.userActivation.hasBeenActive))SFX[n]()}
 function overlay(title,html,label,cb){const o=document.createElement("div");o.className="ov";o.innerHTML=`<div><h1>${title}</h1>${html}<button>${label}</button><a href="index.html">All games</a></div>`;document.body.append(o);o.querySelector("button").onclick=()=>{o.remove();cb&&cb()};return o}
-const keys=list=>`<dl>${list.map(([k,v])=>`<dt><kbd>${k}</kbd></dt><dd>${v}</dd>`).join("")}</dl>`;
 let pauseBox;
-function pause(){if($(".ov")&&!paused)return;paused=!paused;if(paused)pauseBox=overlay("Paused","<p>Press P or Esc to resume.</p>","Resume",()=>paused=false);else pauseBox.remove();document.dispatchEvent(new Event("pausechange"))}
+function pause(){if($(".ov")&&!paused)return;paused=!paused;if(paused)pauseBox=overlay("Paused","","Resume",()=>paused=false);else pauseBox.remove();document.dispatchEvent(new Event("pausechange"))}
 function shake(){$("main").animate([-10,9,-7,5,0].map(x=>({transform:`translateX(${x}px)`})),350)}
 function bar(canPause,restart){const n=document.createElement("nav"),add=(t,f)=>{const b=document.createElement("button");b.textContent=t();b.onclick=()=>{f();b.textContent=t();b.blur()};n.append(b)};
  n.innerHTML=canPause?'<a href="index.html">‹ Games</a>':"<a></a>";
- if(canPause){add(()=>"Pause (P)",pause);const again=()=>{document.querySelectorAll(".ov").forEach(o=>o.remove());paused=false;restart()};add(()=>"Restart (R)",again);addEventListener("keydown",e=>{if(e.key.toLowerCase()==="r"&&!e.repeat&&!e.ctrlKey&&!e.metaKey)again()});}
+ if(canPause){add(()=>"Pause",pause);const again=()=>{document.querySelectorAll(".ov").forEach(o=>o.remove());paused=false;restart()};add(()=>"Restart",again);}
  add(()=>muted?"Sound off":"Sound on",()=>{muted=!muted;save("muted",muted?"1":"0")});
  const dark=()=>theme?theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
  add(()=>dark()?"Light mode":"Dark mode",()=>{theme=dark()?"light":"dark";save("theme",theme);document.documentElement.style.colorScheme=theme});
  n.firstChild.insertAdjacentHTML("afterend",'<span id="bal"></span>');$("main").prepend(n);showCoins();
- if(canPause){addEventListener("keydown",e=>{if(e.key==="p"||e.key==="Escape")pause()});document.addEventListener("visibilitychange",()=>{if(document.hidden&&!paused)pause()})}}
+ if(canPause){document.addEventListener("visibilitychange",()=>{if(document.hidden&&!paused)pause()})}}
 let coins=+load("coins",1000);
 function showCoins(){const e=$("#bal");if(e)e.textContent=`● ${coins.toLocaleString()}`}
 function earn(n){coins+=Math.floor(n);save("coins",coins);showCoins()}
@@ -67,14 +70,21 @@ const quiet=()=>muted||paused,
 const wait=ms=>new Promise(res=>{const id=round,step=()=>setTimeout(()=>{if(id===round)paused?step():res()},ms);step()});
 const val=r=>r==="A"?11:isNaN(r)?10:+r;
 function total(h){let t=0,a=0;for(const [r] of h){t+=val(r);if(r==="A")a++}while(t>21&&a--)t-=10;return t}
-function card(el,c){const d=document.createElement("div");d.className="pc"+(c&&c.seen?"":" new")+(c?"♥♦".includes(c[1])?" red":"":" hide");d.textContent=c?c[0]+c[1]+"\uFE0E":"";if(c)c.seen=1;el.append(d)}
+function card(el,c){const d=document.createElement("div");d.className="pc"+(c&&c.seen?"":" new")+(c?"♥♦".includes(c[1])?" red":"":" hide");if(c)d.innerHTML=`${c[0]}<i>${c[1]}\uFE0E</i>`;if(c)c.seen=1;el.append(d)}
 function render(){ph.innerHTML="";hands.forEach((h,i)=>{const d=document.createElement("div");d.className="box"+(!busy&&i===cur?" on":"");d.innerHTML=`<small>${total(h.c)} · bet ${h.bet}${h.res?" · "+h.res:""}</small><div class="hand"></div>`;h.c.forEach(c=>card(d.lastChild,c));ph.append(d)})}
 function buttons(){const h=hands[cur],two=!busy&&h&&h.c.length===2;hit.disabled=stand.disabled=busy;dbl.disabled=!(two&&coins>=h.bet);spl.disabled=!(two&&hands.length<4&&coins>=h.bet&&val(h.c[0][0])===val(h.c[1][0]))}
 function lock(){busy=true;buttons()}
 function stats(){const n=stat.w+stat.l+stat.p,hi=Math.max(...stat.log,1),lo=Math.min(...stat.log,-1),pts=stat.log.map((v,i)=>`${i/Math.max(1,stat.log.length-1)*300},${48-(v-lo)/(hi-lo)*46}`).join(" ");
- window.stats_el.innerHTML=`Profit <b style="color:${stat.net<0?"#ef4444":"#22a06b"}">${stat.net>0?"+":""}${stat.net}</b><br>Won ${stat.w} · Lost ${stat.l} · Push ${stat.p} · Win rate ${n?Math.round(stat.w/n*100):0}%<br>Streak ${streak} · Best ${best}<svg viewBox="0 0 300 50" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#5b7cfa" stroke-width="2"/></svg>`}
+ window.stats_el.innerHTML=`Profit <b style="color:${stat.net<0?"#ef4444":"#22a06b"}">${stat.net>0?"+":""}${stat.net}</b><br>Won ${stat.w} · Lost ${stat.l} · Push ${stat.p} · Win rate ${n?Math.round(stat.w/n*100):0}%<br>Streak ${streak} · Best ${best}<svg viewBox="0 0 300 50" preserveAspectRatio="none"><polyline points="${pts}" fill="none" style="stroke:var(--accent)" stroke-width="2"/></svg>`}
 window.stats_el=document.getElementById("stats");
-st.onclick=()=>{show=!show;window.stats_el.hidden=!show;st.textContent="Live stats: "+(show?"on":"off");sfx("flag");st.blur()};
+let pos;try{pos=JSON.parse(load("bjPanel","null"))}catch(e){}
+function place(x,y){pos={x:Math.max(8,Math.min(x,innerWidth-panel.offsetWidth-8)),y:Math.max(8,Math.min(y,innerHeight-panel.offsetHeight-8))};panel.style.left=pos.x+"px";panel.style.top=pos.y+"px"}
+st.onclick=cls.onclick=()=>{show=!show;panel.hidden=!show;st.textContent="Live stats: "+(show?"on":"off");if(show)pos?place(pos.x,pos.y):place(innerWidth,60);sfx("flag");st.blur()};
+let drag;
+grip.onpointerdown=e=>{if(e.target.closest("button"))return;e.preventDefault();drag={dx:e.clientX-panel.offsetLeft,dy:e.clientY-panel.offsetTop};grip.setPointerCapture(e.pointerId)};
+grip.onpointermove=e=>{if(drag)place(e.clientX-drag.dx,e.clientY-drag.dy)};
+grip.onpointerup=grip.onpointercancel=()=>{if(drag){drag=null;save("bjPanel",JSON.stringify(pos))}};
+addEventListener("resize",()=>{if(show)place(pos.x,pos.y)});
 async function hitTo(h){h.c.push(deck.pop());swoosh();render();await wait(350)}
 async function start(){round++;lock();const bet=takeBet();if(!bet){deal.disabled=false;return}deal.disabled=true;
  deck=[];for(const u of"♠♥♦♣")for(const r of["A","2","3","4","5","6","7","8","9","10","J","Q","K"])deck.push([r,u]);for(let i=51;i;i--){const j=Math.random()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}
@@ -104,6 +114,5 @@ async function finish(){lock();s.textContent="Dealer's turn…";await wait(400);
  if(natural&&!dn)fanfare();else{sfx(net>0?"win":net<0?"lose":"flag");if(net>0)chips()}if(net<0)shake();render();stats();
  s.textContent=(natural&&!dn?"Blackjack! ":"")+(net>0?`You won ${net}.`:net<0?`You lost ${-net}.`:"You broke even.");deal.disabled=false}
 deal.onclick=()=>{if(!deal.disabled&&!paused){deal.disabled=true;start()}};
-addEventListener("keydown",e=>{const k=e.key.toLowerCase(),b={h:hit,s:stand,x:dbl,v:spl,d:deal,t:st}[k];if(b&&!b.disabled&&!paused&&!$(".ov"))b.click()});
-lock();stats();deal.disabled=true;overlay("Blackjack","<p>Beat the dealer without passing 21. Dealer stands on 17.</p>"+keys([["H","Hit"],["S","Stand"],["X","Double: twice the bet, one card"],["V","Split a pair, including any two 10s"],["T","Live stats"],["D","Deal"]]),"Deal me in",start);
+lock();stats();deal.disabled=true;overlay("Blackjack","<p>Beat the dealer without passing 21. Dealer stands on 17.</p>","Deal me in",start);
 </script></main></body></html>
