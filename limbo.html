@@ -105,7 +105,7 @@ h1{font-size:24px;margin:8px 0 12px}
 #win svg{width:20px;height:20px;margin-left:8px}
 @keyframes winin{from{transform:translate(-50%,-50%) scale(.6);opacity:0}}</style><style>.limbo{justify-content:space-between;align-items:stretch;min-height:380px;gap:14px}
 #hist{display:flex;justify-content:flex-end;gap:6px;min-height:36px;overflow:hidden}
-#hist span{flex:none;min-width:58px;text-align:center;padding:7px 8px;border-radius:8px;background:var(--line);font-size:14px;font-weight:600}
+#hist span{flex:0 0 calc((100% - (var(--n) - 1) * 6px) / var(--n));min-width:0;height:36px;text-align:center;padding:7px 8px;border-radius:8px;background:var(--line);font-size:14px;font-weight:600}
 #hist span.w{background:#6ccd80;color:#0c1a10}
 #screen{align-self:center;width:min(100%,380px);padding:40px 10px;border:1px solid var(--line);border-radius:14px;background:var(--card);text-align:center}
 #num{font:800 clamp(48px,11vw,84px)/1 ui-monospace,Menlo,monospace;letter-spacing:-.03em}
@@ -182,12 +182,15 @@ function controls(){const busy=!!pending||running;[tg,ch,amt,plays,inf,onwin,onl
 function round(bet){return new Promise(done=>{const t=+tg.value,res=roll(),win=res>=t,pay=win?Math.floor(bet*t):0;let p=0,last=performance.now(),n=0,frame;
  earn(-bet);sfx("bet");num.className="";s.textContent="Rolling…";
  const settle=()=>{cancelAnimationFrame(frame);pending=null;num.textContent=res.toFixed(2)+"×";num.className=win?"w":"l";
-  if(win)earn(pay);sfx(win?"cash":"miss");record(bet,pay);hist.push([res,win]);hist=hist.slice(-5);drawHist();
+  if(win)earn(pay);sfx(win?"cash":"miss");record(bet,pay);hist.push([res,win]);hist=hist.slice(-30);drawHist();
   s.textContent=win?`You won ${pay.toLocaleString()}.`:`You lost ${bet.toLocaleString()}.`;controls();done(pay)};
  pending=settle;controls();
  (function step(now){if(!paused){p=Math.min(1,p+Math.max(0,(now||last)-last)/650)}last=now||last;const k=1-(1-p)**3;
   num.textContent=(res**k).toFixed(2)+"×";if(p<1){if(++n%5===0&&!paused){level=k;sfx("tick")}frame=requestAnimationFrame(step)}else settle()})(last)})}
-function drawHist(){$("#hist").innerHTML=hist.map(([v,w])=>`<span class="${w?"w":""}">${v.toFixed(2)}</span>`).join("")}
+/* results appear one by one; once there are enough they span the full width */
+function drawHist(){const box=$("#hist"),n=Math.max(1,Math.floor((box.clientWidth+6)/64)),shown=hist.slice(-n);
+ box.style.setProperty("--n",n);box.innerHTML=shown.map(([v,w])=>`<span class="${w?"w":""}">${v.toFixed(2)}</span>`).join("")}
+addEventListener("resize",drawHist);drawHist();
 function record(bet,pay){stat.played+=bet;stat.net+=pay-bet;pay>bet?stat.w++:stat.l++;stat.log.push(stat.net);stats()}
 function reset(){run++;running=false;if(pending)pending();num.textContent="1.00×";num.className="";s.textContent="Pick a multiplier, then play.";controls()}
 const wait=(ms,id)=>new Promise(res=>{const step=()=>setTimeout(()=>{if(id===run)paused?step():res()},ms);step()});
