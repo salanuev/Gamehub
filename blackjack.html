@@ -154,17 +154,17 @@ function pause(){if($(".ov")&&!paused)return;paused=!paused;if(paused)pauseBox=o
 function shake(){$("main").animate([-10,9,-7,5,0].map(x=>({transform:`translateX(${x}px)`})),350)}
 function bar(canPause,restart){const n=document.createElement("nav"),add=(t,f)=>{const b=document.createElement("button");b.textContent=t();b.onclick=()=>{f();b.textContent=t();b.blur()};n.append(b)};
  n.innerHTML=canPause?'<a href="index.html">‹ Games</a>':"<a></a>";
- if(canPause){add(()=>"Pause",pause);const again=()=>{document.querySelectorAll(".ov").forEach(o=>o.remove());paused=false;restart()};add(()=>"Restart",again);}
+ if(canPause){const again=()=>{document.querySelectorAll(".ov").forEach(o=>o.remove());paused=false;restart()};add(()=>"Restart",again);}
  add(()=>muted?"Sound off":"Sound on",()=>{muted=!muted;save("muted",muted?"1":"0")});
  const dark=()=>theme?theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;
  add(()=>dark()?"Light mode":"Dark mode",()=>{theme=dark()?"light":"dark";save("theme",theme);document.documentElement.style.colorScheme=theme});
  n.firstChild.insertAdjacentHTML("afterend",'<span id="bal"></span>');$("main").prepend(n);showCoins();
- if(canPause){document.addEventListener("visibilitychange",()=>{if(document.hidden&&!paused)pause()})}}
+ }
 let coins=+load("coins",1000);
 function showCoins(){const e=$("#bal");if(e)e.innerHTML=`<span class="coin">G</span>${coins.toLocaleString()}`}
 function earn(n){coins+=Math.floor(n);save("coins",coins);showCoins()}
 function betBox(){$("#betslot").innerHTML='<span class="lbl">Amount</span><div class="bet"><span class="coin">G</span><input id="amt" aria-label="Amount" type="number" inputmode="numeric" min="1" value="50"><button onclick="amt.value=Math.max(1,amt.value>>1)">½</button><button onclick="amt.value=amt.value*2">2×</button></div>'}
-function takeBet(){if(coins<10){earn(500);alertLine("Free refill: 500 coins. ")}const b=Math.floor(+amt.value);if(!(b>0&&b<=coins)){alertLine("Not enough coins for that bet.");return 0}earn(-b);return b}
+function takeBet(){const b=Math.floor(+amt.value);if(!(b>0&&b<=coins)){alertLine("Not enough coins. Claim more on the hub.");return 0}earn(-b);return b}
 function alertLine(t){$(".status").textContent=t}
 </script><script>
 bar(true,()=>{if(open){open=false;hands.forEach(h=>RS.record("blackjack",h.bet,0))}streak=0;start()});betBox();$(".tools").append(...document.querySelectorAll("nav button"));
@@ -223,5 +223,6 @@ async function finish(){lock();s.textContent="Dealer's turn…";await wait(400);
  if(natural&&!dn)fanfare();else{sfx(net>0?"win":net<0?"lose":"flag");if(net>0)chips()}if(net<0)shake();render();
  s.textContent=(natural&&!dn?"Blackjack! ":"")+(net>0?`You won ${net}.`:net<0?`You lost ${-net}.`:"You broke even.");deal.disabled=false}
 deal.onclick=()=>{if(!deal.disabled&&!paused){deal.disabled=true;start()}};
-lock();deal.disabled=true;overlay("Blackjack","<p>Beat the dealer without passing 21. Dealer stands on 17.</p>","Deal me in",start);
-</script></main></body></html>
+lock();deal.disabled=false;s.textContent="Set your amount, then press Play.";
+</script><script>/* keep the balance fresh after claiming on the hub */
+(()=>{const sync=()=>{coins=+load("coins",1000);showCoins()};addEventListener("pageshow",sync);addEventListener("storage",sync)})();</script></main></body></html>

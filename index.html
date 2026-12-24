@@ -120,7 +120,7 @@ let coins=+load("coins",1000);
 function showCoins(){const e=$("#bal");if(e)e.textContent=`● ${coins.toLocaleString()}`}
 function earn(n){coins+=Math.floor(n);save("coins",coins);showCoins()}
 function betBox(){$(".status").insertAdjacentHTML("beforebegin",'<div class="bet">Bet <input id="amt" type="number" inputmode="numeric" min="1" value="50"><button onclick="amt.value=Math.max(1,amt.value>>1)">½</button><button onclick="amt.value=amt.value*2">2×</button></div>')}
-function takeBet(){if(coins<10){earn(500);alertLine("Free refill: 500 coins. ")}const b=Math.floor(+amt.value);if(!(b>0&&b<=coins)){alertLine("Not enough coins for that bet.");return 0}earn(-b);return b}
+function takeBet(){const b=Math.floor(+amt.value);if(!(b>0&&b<=coins)){alertLine("Not enough coins. Claim free coins when the timer is up.");return 0}earn(-b);return b}
 function alertLine(t){$(".status").textContent=t}
 </script><script>bar(false);</script><script>
 // Add a new game by adding one line here.
@@ -154,4 +154,49 @@ else for(const t of [...new Set(list.map(g=>g.type))])
  hub.innerHTML+=`<h2>${t}</h2><div class="list">`+list.filter(g=>g.type===t).map(g=>`<a href="${g.file}"><svg viewBox="0 0 32 32"><path d="${g.icon}"/></svg><span>${g.name}<small>${g.info}</small><small>${({racing:"racerBest",tetris:"tetrisBest",blackjack:"bjBest",minesweeper:"mineBest"})[g.file.split(".")[0]]&&load({racing:"racerBest",tetris:"tetrisBest",blackjack:"bjBest",minesweeper:"mineBest"}[g.file.split(".")[0]],"")?"Best: "+load({racing:"racerBest",tetris:"tetrisBest",blackjack:"bjBest",minesweeper:"mineBest"}[g.file.split(".")[0]],"")+({blackjack:" wins in a row",minesweeper:"s"}[g.file.split(".")[0]]||" points"):bets(g)?"Play coins":"Not played yet"}</small></span></a>`).join("")+`</div>`;
 [t0,t1].forEach((b,i)=>b.setAttribute("aria-selected",i===tab));save("hubTab",tab)}
 t0.onclick=()=>show(0);t1.onclick=()=>show(1);show(+load("hubTab",0)===1?1:0);
+</script><style>#bonus{display:none;width:100%;max-width:424px;margin:12px auto 0;background:#f2b318;color:#231800}.casino #bonus{display:block}
+#bm{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:12px;background:#000a;overflow:auto}#bm[hidden]{display:none}
+.bm{position:relative;width:100%;max-width:460px;background:#14151a;color:#fff;border-radius:16px;padding:48px 14px 16px;text-align:center}
+.bm button{flex:none;width:100%;background:#6c2ff2;color:#fff;border-radius:10px}.bm button:disabled{opacity:1;background:#2a2d36;color:#a9b0bf;font-variant-numeric:tabular-nums}
+.bm .x{position:absolute;right:8px;top:6px;width:auto;background:none;font-size:26px;padding:4px 10px}
+.bm .bt{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #343844}.bm .bt button{background:none;border-radius:0;border-bottom:3px solid transparent;padding:8px}.bm .bt [aria-selected=true]{color:#9a85ff;border-color:#8a72ff}
+.bm svg.hero{width:110px;height:100px;margin:14px auto 4px;display:block}.bm h2{color:#fff;font-size:24px;margin:4px 0}.bm p{color:#a9b0bf;margin:0 0 14px;font-size:15px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);background:#0b0c0f;border:1px solid #343844;border-radius:12px;padding:12px 2px;margin-bottom:14px;font-size:11px;color:#8b93a7}
+.days b{display:block;font-size:12px}.days i{display:grid;place-items:center;width:32px;height:32px;margin:8px auto;border-radius:50%;border:1px dashed #565c6b;font-style:normal;font-size:16px}
+.days .done i{background:#22b35e;border:0;color:#06140b}.days .now{color:#fff}.days .now i{border:2px solid #f2b318}
+.amt{display:flex;justify-content:space-between;background:#0b0c0f;border:1px solid #2b2f37;border-radius:12px;padding:16px;margin-bottom:14px;color:#a9b0bf}.amt b{color:#fff}</style><script>
+/* daily streak (once per calendar day) and a 2,500 top up every 2 hours */
+(()=>{const DAYS=[5000,5000,5000,10000,15000,20000,25000],TOP=2500,WAIT=72e5,two=n=>String(n).padStart(2,"0");
+const today=()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5};
+const clock=ms=>{const t=Math.ceil(ms/1000);return `${t/3600|0}:${two((t/60|0)%60)}:${two(t%60)}`};
+/* streak = days claimed in a row; missing a day starts over */
+const state=()=>{const last=+load("dailyDay",0),gap=today()-last,streak=last&&gap<=1?+load("dailyStreak",0):0;return{streak,claimed:!!last&&gap<=0}};
+const topLeft=()=>Math.min(WAIT,Math.max(0,+load("nextClaim",0)-Date.now()));
+const chest='<svg class="hero" viewBox="0 0 110 100" aria-hidden="true"><path d="M18 46V34q0-20 20-20h34q20 0 20 20v12z" fill="#c9764a" stroke="#f6bd5c" stroke-width="5"/><rect x="18" y="46" width="74" height="42" rx="4" fill="#a95f3c" stroke="#f6bd5c" stroke-width="5"/><circle cx="55" cy="52" r="13" fill="#f2b318"/><path d="M55 45v14M48 52h14" stroke="#7a4a00" stroke-width="4"/><path d="M95 6l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#fff"/></svg>',
+gift='<svg class="hero" viewBox="0 0 110 100" aria-hidden="true"><g fill="#ffd93d" stroke="#e9ac12" stroke-width="3"><circle cx="40" cy="27" r="15"/><circle cx="72" cy="29" r="15"/><circle cx="55" cy="42" r="15"/></g><rect x="26" y="52" width="58" height="42" rx="3" fill="#fff"/><path d="M49 52h12v42H49zM26 66h58v11H26z" fill="#7a2fff"/><path d="M20 52h70" stroke="#fff" stroke-width="7" stroke-linecap="round"/></svg>';
+const open=document.createElement("button");open.id="bonus";open.textContent="Free coins";document.querySelector(".tabs").after(open);
+const m=document.createElement("div");m.id="bm";m.hidden=true;
+m.innerHTML='<div class="bm" role="dialog" aria-modal="true" aria-label="Free coins"><button class="x" aria-label="Close">×</button><div class="bt" role="tablist"><button role="tab">Daily Bonus</button><button role="tab">Top Up</button></div><div id="bb"></div><button id="bc"></button></div>';
+document.body.append(m);
+const q=s=>m.querySelector(s),tabs=[...m.querySelectorAll(".bt button")];let tab=0,shown="";
+function draw(){if(m.hidden)return;const{streak,claimed}=state(),btn=q("#bc");let body;
+ tabs.forEach((t,i)=>t.setAttribute("aria-selected",i===tab));
+ if(tab===0){const done=claimed?(streak-1)%7+1:streak%7;
+  body=chest+`<h2>You’re on a ${streak} day streak!</h2><p>Claim every day to keep your streak and get bigger rewards.</p><div class="days">${DAYS.map((v,i)=>`<div class="${i<done?"done":i===done&&!claimed?"now":""}"><b>Day ${i+1}</b><i>${i<done?"✓":i===6?"★":""}</i>${v/1000}K</div>`).join("")}</div>`;
+  const d=new Date(),midnight=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)-d;
+  btn.disabled=claimed;btn.textContent=claimed?`Next bonus in ${clock(midnight)}`:`Claim ${DAYS[done].toLocaleString()} coins`}
+ else{const left=topLeft();
+  body=gift+`<h2>Top Up Bonus!</h2><p>A free top up every 2 hours.</p><div class="amt">Coins<b>${TOP.toLocaleString()}</b></div>`;
+  btn.disabled=left>0;btn.textContent=left?`Next top up in ${clock(left)}`:"Claim"}
+ if(body!==shown)q("#bb").innerHTML=shown=body}
+const sync=()=>{coins=+load("coins",1000);showCoins();draw()};
+q("#bc").onclick=()=>{coins=+load("coins",1000);
+ if(tab===0){const{streak,claimed}=state();if(!claimed){save("dailyDay",today());save("dailyStreak",streak+1);earn(DAYS[streak%7]);sfx("win")}}
+ else if(!topLeft()){save("nextClaim",Date.now()+WAIT);earn(TOP);sfx("win")}
+ draw()};
+tabs.forEach((t,i)=>t.onclick=()=>{tab=i;draw()});
+open.onclick=()=>{m.hidden=false;tab=state().claimed&&!topLeft()?1:0;draw()};
+q(".x").onclick=()=>m.hidden=true;m.onclick=e=>{if(e.target===m)m.hidden=true};
+addEventListener("keydown",e=>{if(e.key==="Escape")m.hidden=true});
+addEventListener("pageshow",sync);addEventListener("storage",sync);setInterval(draw,1000)})();
 </script></main></body></html>
