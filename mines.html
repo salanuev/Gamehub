@@ -45,7 +45,6 @@ canvas{border-radius:16px;touch-action:none}
 </div>
 </aside>
 <section class="stage"><div id="g"></div><div id="win" role="status" hidden><b id="winx"></b><div><span class="coin">G</span><span id="winpay"></span><svg viewBox="0 0 40 40" aria-label="Gems"><path d="M11 7h18l8 10-17 18L3 17z" fill="#2fc48d"/><path d="M11 7h18l-4 10H15z" fill="#b6f5da"/></svg><span id="wingems"></span></div></div><div class="status">Pick your mines, then bet.</div></section><footer class="tools"><button id="st" class="icon" aria-label="Live stats" title="Live stats" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='3' y='3' width='18' height='18' rx='3'/><path d='M8 17v-4M12 17V7M16 17v-7'/></svg></button></footer></div>
-<div id="panel" hidden><div id="grip"><span>⠿ Live Stats</span><button id="clr" aria-label="Reset stats">↻</button><button id="cls" aria-label="Close">×</button></div><div id="stats"></div></div>
 <style>#g{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 #g button{aspect-ratio:1;padding:0;min-width:0;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:12px;box-shadow:inset 0 -5px 0 var(--line);display:grid;place-items:center}
 #g svg{width:68%;height:68%}
@@ -98,7 +97,67 @@ h1{font-size:24px;margin:8px 0 12px}
 #win>div{display:flex;justify-content:center;align-items:center;gap:8px;padding:12px;font-weight:700}
 #win .coin{width:20px;height:20px;border-radius:50%;background:#f2b318;color:#fff;font:800 12px/20px system-ui}
 #win svg{width:20px;height:20px;margin-left:8px}
-@keyframes winin{from{transform:translate(-50%,-50%) scale(.6);opacity:0}}</style><script>const $=s=>document.querySelector(s);
+@keyframes winin{from{transform:translate(-50%,-50%) scale(.6);opacity:0}}</style><script>/* Shared live stats. Session = this browser tab until Social Casino is left. Lifetime = saved for good. */
+(()=>{
+const NAMES={blackjack:"Blackjack",mines:"Mines",limbo:"Limbo",plinko:"Plinko"};
+const store=a=>({get(k){try{return JSON.parse(window[a].getItem(k))}catch(e){return null}},set(k,v){try{window[a].setItem(k,JSON.stringify(v))}catch(e){}}});
+const session=store("sessionStorage"),forever=store("localStorage");
+const blank=()=>({w:0,l:0,played:0,net:0,gain:0,lost:0,log:[0]});
+const read=life=>(life?forever.get("rsLife"):session.get("rsSession"))||{};
+let ui,life=false,filter="all",opts={},listeners=[];
+function add(d,bet,pay){const n=pay-bet;d.played+=bet;d.net+=n;if(n>0){d.w++;d.gain+=n}else if(n<0){d.l++;d.lost-=n}d.log.push(d.net);if(d.log.length>300)d.log.splice(1,1)}
+function changed(){render();listeners.forEach(f=>f())}
+const fmt=n=>n.toLocaleString(),signed=n=>(n>0?"+":"")+fmt(n),tint=n=>n<0?"rs-bad":"rs-good";
+function chart(log){if(log.length<2)log=[0,0];
+ const hi=Math.max(...log,0),lo=Math.min(...log,0),span=hi-lo||1,y=v=>hi===lo?90:94-(v-lo)/span*88,x=i=>i/(log.length-1)*300,zero=y(0);
+ let line=`M0 ${y(log[0])}`;for(let i=1;i<log.length;i++){const m=(x(i-1)+x(i))/2;line+=`C${m} ${y(log[i-1])} ${m} ${y(log[i])} ${x(i)} ${y(log[i])}`}
+ const part=(id,top,h,c)=>`<clipPath id="${id}"><rect x="-5" y="${top}" width="310" height="${h}"/></clipPath><g clip-path="url(#${id})"><path d="${line}L300 ${zero}L0 ${zero}Z" fill="${c}" opacity=".45"/><path d="${line}" fill="none" stroke="${c}" stroke-width="3" vector-effect="non-scaling-stroke"/></g>`;
+ return `<svg viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true">${part("rsUp",-5,zero+5,"#3fd17a")}${part("rsDown",zero,105-zero,"#ef4444")}<path d="M0 ${zero}H300" stroke="#8b93a7" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`}
+function render(){if(!ui)return;
+ const data=read(life),keys=Object.keys(NAMES),d=filter==="all"?data.all||blank():data[filter]||blank();
+ const cell=(label,val,cls="",coin)=>`<div><span>${label}</span><b class="${cls}">${coin?'<i class="rs-coin">G</i>':""}${val}</b></div>`;
+ const rows=filter==="all"?keys.filter(k=>data[k]).map(k=>`<p><span>${NAMES[k]}</span><b class="${tint(data[k].net)}">${signed(data[k].net)}</b></p>`).join(""):"";
+ ui.querySelector("#rs-reset").style.visibility=life?"hidden":"";
+ ui.querySelectorAll("[data-life]").forEach(b=>b.setAttribute("aria-pressed",(b.dataset.life==="1")===life));
+ ui.querySelector("#rs-out").innerHTML=
+  `<div class="rs-grid">${cell("Net gain",signed(d.net),tint(d.net),1)}${cell("Wins",fmt(d.w),"rs-good")}${cell(life?"Total bet":"Played",fmt(d.played),"",1)}${cell("Losses",fmt(d.l),"rs-bad")}${life?cell("Coins won",fmt(d.gain),"rs-good",1)+cell("Coins lost",fmt(d.lost),"rs-bad",1):""}</div>`+
+  `<div class="rs-card"><b class="${tint(d.net)}"><i class="rs-coin">G</i>${signed(d.net)}</b>${chart(d.log)}</div>`+
+  (rows?`<div class="rs-card">${rows}</div>`:"")+(!life&&opts.extra?`<div class="rs-card">${opts.extra()}</div>`:"")}
+const CSS=`#rs{position:fixed;z-index:8;width:min(290px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;background:#121418;color:#fff;border:1px solid #2b2f37;border-radius:14px;box-shadow:0 12px 36px #0009;font-size:14px}
+#rs[hidden]{display:none}#rs button{flex:none;min-height:0;width:auto;margin:0;padding:6px 10px;background:none;color:#fff;border:0;border-radius:8px;font-size:14px}
+#rs-grip{display:flex;align-items:center;padding:8px 8px 8px 14px;font-weight:700;cursor:grab;touch-action:none}#rs-grip span{flex:1}#rs #rs-grip button{font-size:22px;line-height:1}
+.rs-body{display:grid;gap:8px;padding:0 10px 10px}.rs-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#1b1e23;border-radius:10px;padding:4px}
+#rs .rs-seg button{color:#a9b0bf}#rs .rs-seg button[aria-pressed=true]{background:#2f343d;color:#fff}
+#rs select{width:100%;font:inherit;font-size:16px;padding:10px;border:0;border-radius:10px;background:#1b1e23;color:#fff}
+#rs-out{display:grid;gap:8px}.rs-grid{display:grid;grid-template-columns:1fr 1fr;background:#1b1e23;border-radius:10px;padding:4px 10px}
+.rs-grid div{padding:8px 6px;min-width:0}.rs-grid div:nth-child(even){border-left:1px solid #343944;padding-left:14px}.rs-grid div:nth-child(n+3){border-top:1px solid #343944}
+.rs-grid span{display:block;color:#a9b0bf}.rs-grid b,.rs-card>b{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.rs-card{background:#1b1e23;border-radius:10px;padding:10px 12px}.rs-card svg{display:block;width:100%;height:100px;margin-top:8px}
+.rs-card p{display:flex;justify-content:space-between;margin:2px 0}.rs-good{color:#3fd17a}.rs-bad{color:#ef4444}
+.rs-coin{width:18px;height:18px;flex:none;border-radius:50%;background:#e59a2f;color:#fff;font:800 11px/18px system-ui;text-align:center;font-style:normal}`;
+window.RS={
+ record(game,bet,pay){for(const isLife of[false,true]){const data=read(isLife);for(const k of["all",game])add(data[k]=data[k]||blank(),bet,pay);(isLife?forever:session).set(isLife?"rsLife":"rsSession",data)}changed()},
+ reset(){session.set("rsSession",{});changed()},
+ net(game){return (read(false)[game]||blank()).net},
+ onChange(f){listeners.push(f)},
+ mount(button,o={}){opts=o;const css=document.createElement("style");css.textContent=CSS;document.head.append(css);
+  ui=document.createElement("div");ui.id="rs";ui.hidden=true;
+  ui.innerHTML=`<div id="rs-grip"><span>Live Stats</span><button id="rs-reset" aria-label="Reset session stats" title="Reset session stats">↻</button><button id="rs-close" aria-label="Close">×</button></div><div class="rs-body"><div class="rs-seg"><button data-life="0">This session</button><button data-life="1">Lifetime</button></div><select aria-label="Game"><option value="all">All</option>${Object.entries(NAMES).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select><div id="rs-out"></div></div>`;
+  document.body.append(ui);
+  const q=s=>ui.querySelector(s),grip=q("#rs-grip");let pos=forever.get("rsPanel"),drag;
+  const place=(x,y)=>{pos={x:Math.max(8,Math.min(x,innerWidth-ui.offsetWidth-8)),y:Math.max(8,Math.min(y,innerHeight-ui.offsetHeight-8))};ui.style.left=pos.x+"px";ui.style.top=pos.y+"px"};
+  const fit=()=>{if(!ui.hidden)pos?place(pos.x,pos.y):place(innerWidth,60)};
+  button.onclick=q("#rs-close").onclick=()=>{ui.hidden=!ui.hidden;button.setAttribute("aria-pressed",!ui.hidden);render();fit();o.click&&o.click()};
+  q("#rs-reset").onclick=()=>window.RS.reset();
+  ui.querySelectorAll("[data-life]").forEach(b=>b.onclick=()=>{life=b.dataset.life==="1";render();fit()});
+  q("select").onchange=e=>{filter=e.target.value;render();fit()};
+  grip.onpointerdown=e=>{if(e.target.closest("button"))return;e.preventDefault();drag={dx:e.clientX-ui.offsetLeft,dy:e.clientY-ui.offsetTop};grip.setPointerCapture(e.pointerId)};
+  grip.onpointermove=e=>{if(drag)place(e.clientX-drag.dx,e.clientY-drag.dy)};
+  grip.onpointerup=grip.onpointercancel=()=>{if(drag){drag=null;forever.set("rsPanel",pos)}};
+  addEventListener("resize",fit);addEventListener("pageshow",changed);render()}
+};
+})();
+</script><script>const $=s=>document.querySelector(s);
 const load=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 let muted=load("muted","0")==="1",paused=false,ac,theme=load("theme","");
 if(theme)document.documentElement.style.colorScheme=theme;
@@ -147,8 +206,8 @@ Object.assign(SFX,{
  cash:()=>{[523,659,784,1047].forEach((f,i)=>bell(f,.45,i*.075,.2));for(let i=0;i<12;i++)coin(.18+i*.045+Math.random()*.015,1700+Math.random()*1400,.09);bell(1568,.8,.34,.18);osc(131,.5,{at:.3,vol:.3,type:"triangle"})}
 });
 bar(true,()=>reset());betBox();$(".tools").append(...document.querySelectorAll("nav button"));
-let live=false,running=false,auto=false,run=0,bombs,wager,picks,mult,count=3,stat;
-const s=$(".status"),sel=new Set(),fresh=()=>({w:0,l:0,net:0,played:0,log:[0]});stat=fresh();
+let live=false,running=false,auto=false,run=0,bombs,wager,picks,mult,count=3;
+const s=$(".status"),sel=new Set();
 const GEM='<svg viewBox="0 0 40 40" aria-label="Gem"><path d="M11 7h18l8 10-17 18L3 17z" fill="#2fc48d"/><path d="M11 7l4 10H3zM29 7l-4 10h12z" fill="#7ee6bd"/><path d="M15 17h10L20 35z" fill="#1d9a6c"/><path d="M11 7h18l-4 10H15z" fill="#b6f5da"/></svg>',
  BOMB='<svg viewBox="0 0 40 40" aria-label="Mine"><path d="M25 12l4-5q3-3 6 0" fill="none" stroke="#c9a06a" stroke-width="2.5"/><circle cx="18" cy="23" r="13" fill="#2b2f3d"/><rect x="21" y="9" width="9" height="7" rx="2" transform="rotate(40 25 12)" fill="#4a5066"/><circle cx="13" cy="18" r="3.5" fill="#fff" opacity=".35"/><path d="M35 3v5M32.500 5.500h5" stroke="#ffb02e" stroke-width="2"/></svg>';
 for(let i=1;i<25;i++)m.add(new Option(i,i));m.value=3;
@@ -165,7 +224,7 @@ function reset(){if(live)record(0);run++;live=running=false;board();idleText();c
 function plant(){count=+m.value;bombs=new Set();while(bombs.size<count)bombs.add(Math.random()*25|0)}
 function show(b,i,dim){b.className=(bombs.has(i)?"bomb":"gem")+(dim?" dim":"");b.innerHTML=bombs.has(i)?BOMB:GEM}
 function reveal(){[...g.children].forEach((b,i)=>{if(!b.innerHTML)show(b,i,true)})}
-function record(pay){const net=pay-wager;stat.played+=wager;stat.net+=net;pay>wager?stat.w++:stat.l++;stat.log.push(stat.net);stats()}
+function record(pay){RS.record("mines",wager,pay)}
 function end(pay,t){live=false;record(pay);reveal();s.textContent=t;controls()}
 function pick(i,b){if(paused)return;
  if(auto){if(running)return;if(b.innerHTML){board();b=g.children[i]}
@@ -199,17 +258,6 @@ m.onchange=()=>{const max=25-+m.value;[...sel].slice(max).forEach(i=>sel.delete(
 function mode(a){auto=a;$("#auto").hidden=!a;man.setAttribute("aria-pressed",!a);aut.setAttribute("aria-pressed",a);board();idleText();controls();sfx("click")}
 man.onclick=()=>mode(false);aut.onclick=()=>mode(true);
 
-/* live stats window */
-function stats(){const n=stat.w+stat.l,hi=Math.max(...stat.log,1),lo=Math.min(...stat.log,-1),pts=stat.log.map((v,i)=>`${i/Math.max(1,stat.log.length-1)*300},${78-(v-lo)/(hi-lo)*76}`).join(" ");
- $("#stats").innerHTML=`Net gain <b style="color:${stat.net<0?"#ef4444":"#22a06b"}">${stat.net>0?"+":""}${stat.net}</b><br>Wagered ${stat.played}<br>Won ${stat.w} · Lost ${stat.l} · Win rate ${n?Math.round(stat.w/n*100):0}%<svg viewBox="0 0 300 80" preserveAspectRatio="none"><polyline points="${pts}" fill="none" style="stroke:var(--accent)" stroke-width="2"/></svg>`}
-let pos;try{pos=JSON.parse(load("minesPanel","null"))}catch(e){}
-function place(x,y){pos={x:Math.max(8,Math.min(x,innerWidth-panel.offsetWidth-8)),y:Math.max(8,Math.min(y,innerHeight-panel.offsetHeight-8))};panel.style.left=pos.x+"px";panel.style.top=pos.y+"px"}
-st.onclick=cls.onclick=()=>{panel.hidden=!panel.hidden;st.setAttribute("aria-pressed",!panel.hidden);if(!panel.hidden)pos?place(pos.x,pos.y):place(innerWidth,60);sfx("click")};
-clr.onclick=()=>{stat=fresh();stats()};
-let drag;
-grip.onpointerdown=e=>{if(e.target.closest("button"))return;e.preventDefault();drag={dx:e.clientX-panel.offsetLeft,dy:e.clientY-panel.offsetTop};grip.setPointerCapture(e.pointerId)};
-grip.onpointermove=e=>{if(drag)place(e.clientX-drag.dx,e.clientY-drag.dy)};
-grip.onpointerup=grip.onpointercancel=()=>{if(drag){drag=null;save("minesPanel",JSON.stringify(pos))}};
-addEventListener("resize",()=>{if(!panel.hidden)place(pos.x,pos.y)});
+RS.mount(st,{click:()=>sfx("click")});
 document.querySelectorAll(".bet button").forEach(b=>b.addEventListener("click",()=>sfx("click")));
-stats();reset();</script></main></body></html>
+reset();</script></main></body></html>

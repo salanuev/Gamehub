@@ -23,7 +23,7 @@ kbd{font:600 13px ui-monospace,monospace;border:1px solid var(--line);border-bot
 canvas{border-radius:16px;touch-action:none}
 #bal{font-weight:700;margin-right:auto}nav a{margin-right:6px}
 .bet{display:flex;gap:8px;align-items:center;margin-top:10px}.bet input{flex:1;min-width:0;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}.bet button{flex:none;padding:10px 16px;background:var(--card);color:var(--ink)}
-</style></head><body><main><h1>Blackjack</h1><div id="panel" hidden><div id="grip"><span>⠿ Live Stats</span><button id="cls" aria-label="Close">×</button></div><div id="stats"></div></div><div class="frame">
+</style></head><body><main><h1>Blackjack</h1><div class="frame">
 <aside class="controls"><div id="betslot"></div><div class="acts"><button id="hit">Hit<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#3fae62" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11M8 11l4 4 4-4M7 8H4v13h16V8h-3"/></svg></button><button id="stand">Stand<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#e0474c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V6m3 6V4m3 8V5m3 8V8M8 13l-3-2c-1 2 2 8 6 10h3c2-1 3-3 3-6v-2"/></svg></button><button id="spl">Split<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#4a82e8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-8L5 6m7 7 7-7M5 11V6h5m4 0h5v5"/></svg></button><button id="dbl">Double<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#e0a82e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="12" height="12" fill="#e0a82e"/><path d="M19 9h2v12H9v-2"/></svg></button></div><button id="deal">Play</button></aside>
 <section class="stage"><div class="shoe"></div>
  <span class="pill" id="dt" aria-label="Dealer total" hidden></span><div class="hand" id="dh"></div>
@@ -77,7 +77,67 @@ h1{font-size:24px;margin:8px 0 12px}
 .box.on .pc{border:4px solid #52b6ad}.box.on .pill{background:#52b6ad;color:#06140f}
 #ph.split .pc{width:70px;height:106px;font-size:28px}#ph.split .pc i{font-size:30px}
 #ph.split .tight .pc{font-size:22px}#ph.split .tight .pc i{font-size:22px}
-@media(max-width:420px){#ph.split .pc{width:58px;height:88px;font-size:24px}#ph.split .pc i{font-size:26px}}</style><script>const $=s=>document.querySelector(s);
+@media(max-width:420px){#ph.split .pc{width:58px;height:88px;font-size:24px}#ph.split .pc i{font-size:26px}}</style><script>/* Shared live stats. Session = this browser tab until Social Casino is left. Lifetime = saved for good. */
+(()=>{
+const NAMES={blackjack:"Blackjack",mines:"Mines",limbo:"Limbo",plinko:"Plinko"};
+const store=a=>({get(k){try{return JSON.parse(window[a].getItem(k))}catch(e){return null}},set(k,v){try{window[a].setItem(k,JSON.stringify(v))}catch(e){}}});
+const session=store("sessionStorage"),forever=store("localStorage");
+const blank=()=>({w:0,l:0,played:0,net:0,gain:0,lost:0,log:[0]});
+const read=life=>(life?forever.get("rsLife"):session.get("rsSession"))||{};
+let ui,life=false,filter="all",opts={},listeners=[];
+function add(d,bet,pay){const n=pay-bet;d.played+=bet;d.net+=n;if(n>0){d.w++;d.gain+=n}else if(n<0){d.l++;d.lost-=n}d.log.push(d.net);if(d.log.length>300)d.log.splice(1,1)}
+function changed(){render();listeners.forEach(f=>f())}
+const fmt=n=>n.toLocaleString(),signed=n=>(n>0?"+":"")+fmt(n),tint=n=>n<0?"rs-bad":"rs-good";
+function chart(log){if(log.length<2)log=[0,0];
+ const hi=Math.max(...log,0),lo=Math.min(...log,0),span=hi-lo||1,y=v=>hi===lo?90:94-(v-lo)/span*88,x=i=>i/(log.length-1)*300,zero=y(0);
+ let line=`M0 ${y(log[0])}`;for(let i=1;i<log.length;i++){const m=(x(i-1)+x(i))/2;line+=`C${m} ${y(log[i-1])} ${m} ${y(log[i])} ${x(i)} ${y(log[i])}`}
+ const part=(id,top,h,c)=>`<clipPath id="${id}"><rect x="-5" y="${top}" width="310" height="${h}"/></clipPath><g clip-path="url(#${id})"><path d="${line}L300 ${zero}L0 ${zero}Z" fill="${c}" opacity=".45"/><path d="${line}" fill="none" stroke="${c}" stroke-width="3" vector-effect="non-scaling-stroke"/></g>`;
+ return `<svg viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true">${part("rsUp",-5,zero+5,"#3fd17a")}${part("rsDown",zero,105-zero,"#ef4444")}<path d="M0 ${zero}H300" stroke="#8b93a7" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`}
+function render(){if(!ui)return;
+ const data=read(life),keys=Object.keys(NAMES),d=filter==="all"?data.all||blank():data[filter]||blank();
+ const cell=(label,val,cls="",coin)=>`<div><span>${label}</span><b class="${cls}">${coin?'<i class="rs-coin">G</i>':""}${val}</b></div>`;
+ const rows=filter==="all"?keys.filter(k=>data[k]).map(k=>`<p><span>${NAMES[k]}</span><b class="${tint(data[k].net)}">${signed(data[k].net)}</b></p>`).join(""):"";
+ ui.querySelector("#rs-reset").style.visibility=life?"hidden":"";
+ ui.querySelectorAll("[data-life]").forEach(b=>b.setAttribute("aria-pressed",(b.dataset.life==="1")===life));
+ ui.querySelector("#rs-out").innerHTML=
+  `<div class="rs-grid">${cell("Net gain",signed(d.net),tint(d.net),1)}${cell("Wins",fmt(d.w),"rs-good")}${cell(life?"Total bet":"Played",fmt(d.played),"",1)}${cell("Losses",fmt(d.l),"rs-bad")}${life?cell("Coins won",fmt(d.gain),"rs-good",1)+cell("Coins lost",fmt(d.lost),"rs-bad",1):""}</div>`+
+  `<div class="rs-card"><b class="${tint(d.net)}"><i class="rs-coin">G</i>${signed(d.net)}</b>${chart(d.log)}</div>`+
+  (rows?`<div class="rs-card">${rows}</div>`:"")+(!life&&opts.extra?`<div class="rs-card">${opts.extra()}</div>`:"")}
+const CSS=`#rs{position:fixed;z-index:8;width:min(290px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;background:#121418;color:#fff;border:1px solid #2b2f37;border-radius:14px;box-shadow:0 12px 36px #0009;font-size:14px}
+#rs[hidden]{display:none}#rs button{flex:none;min-height:0;width:auto;margin:0;padding:6px 10px;background:none;color:#fff;border:0;border-radius:8px;font-size:14px}
+#rs-grip{display:flex;align-items:center;padding:8px 8px 8px 14px;font-weight:700;cursor:grab;touch-action:none}#rs-grip span{flex:1}#rs #rs-grip button{font-size:22px;line-height:1}
+.rs-body{display:grid;gap:8px;padding:0 10px 10px}.rs-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#1b1e23;border-radius:10px;padding:4px}
+#rs .rs-seg button{color:#a9b0bf}#rs .rs-seg button[aria-pressed=true]{background:#2f343d;color:#fff}
+#rs select{width:100%;font:inherit;font-size:16px;padding:10px;border:0;border-radius:10px;background:#1b1e23;color:#fff}
+#rs-out{display:grid;gap:8px}.rs-grid{display:grid;grid-template-columns:1fr 1fr;background:#1b1e23;border-radius:10px;padding:4px 10px}
+.rs-grid div{padding:8px 6px;min-width:0}.rs-grid div:nth-child(even){border-left:1px solid #343944;padding-left:14px}.rs-grid div:nth-child(n+3){border-top:1px solid #343944}
+.rs-grid span{display:block;color:#a9b0bf}.rs-grid b,.rs-card>b{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.rs-card{background:#1b1e23;border-radius:10px;padding:10px 12px}.rs-card svg{display:block;width:100%;height:100px;margin-top:8px}
+.rs-card p{display:flex;justify-content:space-between;margin:2px 0}.rs-good{color:#3fd17a}.rs-bad{color:#ef4444}
+.rs-coin{width:18px;height:18px;flex:none;border-radius:50%;background:#e59a2f;color:#fff;font:800 11px/18px system-ui;text-align:center;font-style:normal}`;
+window.RS={
+ record(game,bet,pay){for(const isLife of[false,true]){const data=read(isLife);for(const k of["all",game])add(data[k]=data[k]||blank(),bet,pay);(isLife?forever:session).set(isLife?"rsLife":"rsSession",data)}changed()},
+ reset(){session.set("rsSession",{});changed()},
+ net(game){return (read(false)[game]||blank()).net},
+ onChange(f){listeners.push(f)},
+ mount(button,o={}){opts=o;const css=document.createElement("style");css.textContent=CSS;document.head.append(css);
+  ui=document.createElement("div");ui.id="rs";ui.hidden=true;
+  ui.innerHTML=`<div id="rs-grip"><span>Live Stats</span><button id="rs-reset" aria-label="Reset session stats" title="Reset session stats">↻</button><button id="rs-close" aria-label="Close">×</button></div><div class="rs-body"><div class="rs-seg"><button data-life="0">This session</button><button data-life="1">Lifetime</button></div><select aria-label="Game"><option value="all">All</option>${Object.entries(NAMES).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select><div id="rs-out"></div></div>`;
+  document.body.append(ui);
+  const q=s=>ui.querySelector(s),grip=q("#rs-grip");let pos=forever.get("rsPanel"),drag;
+  const place=(x,y)=>{pos={x:Math.max(8,Math.min(x,innerWidth-ui.offsetWidth-8)),y:Math.max(8,Math.min(y,innerHeight-ui.offsetHeight-8))};ui.style.left=pos.x+"px";ui.style.top=pos.y+"px"};
+  const fit=()=>{if(!ui.hidden)pos?place(pos.x,pos.y):place(innerWidth,60)};
+  button.onclick=q("#rs-close").onclick=()=>{ui.hidden=!ui.hidden;button.setAttribute("aria-pressed",!ui.hidden);render();fit();o.click&&o.click()};
+  q("#rs-reset").onclick=()=>window.RS.reset();
+  ui.querySelectorAll("[data-life]").forEach(b=>b.onclick=()=>{life=b.dataset.life==="1";render();fit()});
+  q("select").onchange=e=>{filter=e.target.value;render();fit()};
+  grip.onpointerdown=e=>{if(e.target.closest("button"))return;e.preventDefault();drag={dx:e.clientX-ui.offsetLeft,dy:e.clientY-ui.offsetTop};grip.setPointerCapture(e.pointerId)};
+  grip.onpointermove=e=>{if(drag)place(e.clientX-drag.dx,e.clientY-drag.dy)};
+  grip.onpointerup=grip.onpointercancel=()=>{if(drag){drag=null;forever.set("rsPanel",pos)}};
+  addEventListener("resize",fit);addEventListener("pageshow",changed);render()}
+};
+})();
+</script><script>const $=s=>document.querySelector(s);
 const load=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 let muted=load("muted","0")==="1",paused=false,ac,theme=load("theme","");
 if(theme)document.documentElement.style.colorScheme=theme;
@@ -107,10 +167,10 @@ function betBox(){$("#betslot").innerHTML='<span class="lbl">Amount</span><div c
 function takeBet(){if(coins<10){earn(500);alertLine("Free refill: 500 coins. ")}const b=Math.floor(+amt.value);if(!(b>0&&b<=coins)){alertLine("Not enough coins for that bet.");return 0}earn(-b);return b}
 function alertLine(t){$(".status").textContent=t}
 </script><script>
-bar(true,()=>{streak=0;start()});betBox();$(".tools").append(...document.querySelectorAll("nav button"));
+bar(true,()=>{if(open){open=false;hands.forEach(h=>RS.record("blackjack",h.bet,0))}streak=0;start()});betBox();$(".tools").append(...document.querySelectorAll("nav button"));
 const s=$(".status");
 let round=0,deck,dealer,hands=[],cur=0,busy=true,streak=0,show=false,best=+load("bjBest",0);
-const stat={w:0,l:0,p:0,net:0,log:[0]};
+let open=false;
 const quiet=()=>muted||paused,
  swoosh=()=>{if(quiet())return;const a=audio(),t=a.currentTime,d=.34,b=a.createBuffer(1,a.sampleRate*d,a.sampleRate),n=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();
   b.getChannelData(0).forEach((_,i,x)=>x[i]=(Math.random()*2-1)*Math.sin(Math.PI*(i/x.length)**.7)**2);n.buffer=b;f.type="bandpass";f.Q.value=.9;
@@ -133,21 +193,11 @@ function fit(){const boxes=[...ph.children],many=boxes.length>1;ph.classList.tog
 addEventListener("resize",fit);
 function buttons(){const h=hands[cur],two=!busy&&h&&h.c.length===2;hit.disabled=stand.disabled=busy;dbl.disabled=!(two&&coins>=h.bet);spl.disabled=!(two&&hands.length<4&&coins>=h.bet&&val(h.c[0][0])===val(h.c[1][0]))}
 function lock(){busy=true;buttons()}
-function stats(){const n=stat.w+stat.l+stat.p,hi=Math.max(...stat.log,1),lo=Math.min(...stat.log,-1),pts=stat.log.map((v,i)=>`${i/Math.max(1,stat.log.length-1)*300},${48-(v-lo)/(hi-lo)*46}`).join(" ");
- window.stats_el.innerHTML=`Profit <b style="color:${stat.net<0?"#ef4444":"#22a06b"}">${stat.net>0?"+":""}${stat.net}</b><br>Won ${stat.w} · Lost ${stat.l} · Push ${stat.p} · Win rate ${n?Math.round(stat.w/n*100):0}%<br>Streak ${streak} · Best ${best}<svg viewBox="0 0 300 50" preserveAspectRatio="none"><polyline points="${pts}" fill="none" style="stroke:var(--accent)" stroke-width="2"/></svg>`}
-window.stats_el=document.getElementById("stats");
-let pos;try{pos=JSON.parse(load("bjPanel","null"))}catch(e){}
-function place(x,y){pos={x:Math.max(8,Math.min(x,innerWidth-panel.offsetWidth-8)),y:Math.max(8,Math.min(y,innerHeight-panel.offsetHeight-8))};panel.style.left=pos.x+"px";panel.style.top=pos.y+"px"}
-st.onclick=cls.onclick=()=>{show=!show;panel.hidden=!show;st.setAttribute("aria-pressed",show);if(show)pos?place(pos.x,pos.y):place(innerWidth,60);sfx("flag");st.blur()};
-let drag;
-grip.onpointerdown=e=>{if(e.target.closest("button"))return;e.preventDefault();drag={dx:e.clientX-panel.offsetLeft,dy:e.clientY-panel.offsetTop};grip.setPointerCapture(e.pointerId)};
-grip.onpointermove=e=>{if(drag)place(e.clientX-drag.dx,e.clientY-drag.dy)};
-grip.onpointerup=grip.onpointercancel=()=>{if(drag){drag=null;save("bjPanel",JSON.stringify(pos))}};
-addEventListener("resize",()=>{if(show)place(pos.x,pos.y)});
+RS.mount(st,{click:()=>{sfx("flag");st.blur()},extra:()=>`Streak ${streak} · Best ${best}`});
 async function hitTo(h){h.c.push(deck.pop());swoosh();render();await wait(350)}
 async function start(){round++;lock();const bet=takeBet();if(!bet){deal.disabled=false;return}deal.disabled=true;
  deck=[];for(const u of"♠♥♦♣")for(const r of["A","2","3","4","5","6","7","8","9","10","J","Q","K"])deck.push([r,u]);for(let i=51;i;i--){const j=Math.random()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]]}
- hands=[{c:[],bet}];cur=0;dealer=[];dh.innerHTML="";s.textContent="Shuffling…";render();chips();await wait(200);shuffle();await wait(750);s.textContent="Dealing…";
+ hands=[{c:[],bet}];open=true;cur=0;dealer=[];dh.innerHTML="";s.textContent="Shuffling…";render();chips();await wait(200);shuffle();await wait(750);s.textContent="Dealing…";
  for(let i=0;i<2;i++){await hitTo(hands[0]);dealer.push(deck.pop());card(dh,i?null:dealer[0]);swoosh();await wait(300)}
  if(total(hands[0].c)===21||total(dealer)===21)return finish();s.textContent="Your move.";busy=false;render();buttons()}
 async function next(){lock();const h=hands[cur];
@@ -164,14 +214,14 @@ spl.onclick=()=>{if(!spl.disabled)act(h=>{lock();earn(-h.bet);const aces=h.c[0][
 async function finish(){lock();s.textContent="Dealer's turn…";await wait(400);dh.innerHTML="";dealer.forEach(c=>card(dh,c));flip();
  const natural=hands.length===1&&hands[0].c.length===2&&total(hands[0].c)===21,dn=total(dealer)===21&&dealer.length===2;
  if(!natural&&!dn&&hands.some(h=>total(h.c)<=21))while(total(dealer)<17){await wait(450);dealer.push(deck.pop());card(dh,dealer.at(-1));swoosh()}
- const d=total(dealer);let net=0;
+ const d=total(dealer);let net=0;open=false;
  for(const h of hands){const p=total(h.c);let pay;
   if(natural)pay=dn?h.bet:h.bet*2.5;else if(dn||p>21)pay=0;else if(d>21||p>d)pay=h.bet*2;else pay=p===d?h.bet:0;
-  pay=Math.floor(pay);earn(pay);net+=pay-h.bet;
-  if(pay>h.bet){stat.w++;streak++;h.res=natural?"Blackjack!":"Won"}else if(pay===h.bet){stat.p++;h.res="Push"}else{stat.l++;streak=0;h.res=p>21?"Bust":"Lost"}}
- stat.net+=net;stat.log.push(stat.net);best=Math.max(best,streak);save("bjBest",best);
- if(natural&&!dn)fanfare();else{sfx(net>0?"win":net<0?"lose":"flag");if(net>0)chips()}if(net<0)shake();render();stats();
+  pay=Math.floor(pay);earn(pay);net+=pay-h.bet;RS.record("blackjack",h.bet,pay);
+  if(pay>h.bet){streak++;h.res=natural?"Blackjack!":"Won"}else if(pay===h.bet){h.res="Push"}else{streak=0;h.res=p>21?"Bust":"Lost"}}
+ best=Math.max(best,streak);save("bjBest",best);dispatchEvent(new Event("pageshow"));
+ if(natural&&!dn)fanfare();else{sfx(net>0?"win":net<0?"lose":"flag");if(net>0)chips()}if(net<0)shake();render();
  s.textContent=(natural&&!dn?"Blackjack! ":"")+(net>0?`You won ${net}.`:net<0?`You lost ${-net}.`:"You broke even.");deal.disabled=false}
 deal.onclick=()=>{if(!deal.disabled&&!paused){deal.disabled=true;start()}};
-lock();stats();deal.disabled=true;overlay("Blackjack","<p>Beat the dealer without passing 21. Dealer stands on 17.</p>","Deal me in",start);
+lock();deal.disabled=true;overlay("Blackjack","<p>Beat the dealer without passing 21. Dealer stands on 17.</p>","Deal me in",start);
 </script></main></body></html>
