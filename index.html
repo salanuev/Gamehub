@@ -23,7 +23,9 @@ kbd{font:600 13px ui-monospace,monospace;border:1px solid var(--line);border-bot
 canvas{border-radius:16px;touch-action:none}
 #bal{font-weight:700;margin-right:auto}nav a{margin-right:6px}
 .bet{display:flex;gap:8px;align-items:center;margin-top:10px}.bet input{flex:1;min-width:0;font:inherit;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}.bet button{flex:none;padding:10px 16px;background:var(--card);color:var(--ink)}
-</style></head><body><main><h1>Game Hub</h1><div id="hub"></div>
+.tabs{display:flex;gap:4px;background:var(--card);border-radius:14px;padding:4px}
+.tabs button{background:none;color:var(--mute);padding:10px;border-radius:11px}.tabs button[aria-selected=true]{background:var(--accent);color:var(--bg)}
+</style></head><body><main><h1>Game Hub</h1><div class="tabs" role="tablist"><button id="t0" role="tab">Games</button><button id="t1" role="tab">Social Casino</button></div><div id="hub"></div>
 <script>const $=s=>document.querySelector(s);
 const load=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 let muted=load("muted","0")==="1",paused=false,ac,theme=load("theme","");
@@ -65,6 +67,11 @@ const games=[
  {type:"Table",name:"8 Ball",info:"Pool against the computer",file:"pool.html",icon:"M16 4a12 12 0 100 24 12 12 0 000-24zM16 11a3 3 0 100 6 3 3 0 000-6zm0 6a3 3 0 100 6 3 3 0 000-6z"},
  {type:"Cards",name:"Blackjack",info:"Get closer to 21 than the dealer",file:"blackjack.html",icon:"M9 4h14v24H9zM16 11l4 5-4 5-4-5z"}
 ];
-for(const t of [...new Set(games.map(g=>g.type))])
- hub.innerHTML+=`<h2>${t}</h2><div class="list">`+games.filter(g=>g.type===t).map(g=>`<a href="${g.file}"><svg viewBox="0 0 32 32"><path d="${g.icon}"/></svg><span>${g.name}<small>${g.info}</small><small>${({racing:"racerBest",tetris:"tetrisBest",blackjack:"bjBest",minesweeper:"mineBest"})[g.file.split(".")[0]]&&load({racing:"racerBest",tetris:"tetrisBest",blackjack:"bjBest",minesweeper:"mineBest"}[g.file.split(".")[0]],"")?"Best: "+load({racing:"racerBest",tetris:"tetrisBest",blackjack:"bjBest",minesweeper:"mineBest"}[g.file.split(".")[0]],"")+({blackjack:" wins in a row",minesweeper:"s"}[g.file.split(".")[0]]||" points"):g.type==="Casino"?"Play coins":"Not played yet"}</small></span></a>`).join("")+`</div>`;
+/* anything you can bet on goes in the Social Casino tab */
+const bets=g=>g.type==="Casino"||g.file==="blackjack.html";
+function show(tab){hub.innerHTML="";const list=games.filter(g=>bets(g)===(tab===1));
+for(const t of [...new Set(list.map(g=>g.type))])
+ hub.innerHTML+=`<h2>${t}</h2><div class="list">`+list.filter(g=>g.type===t).map(g=>`<a href="${g.file}"><svg viewBox="0 0 32 32"><path d="${g.icon}"/></svg><span>${g.name}<small>${g.info}</small><small>${({racing:"racerBest",tetris:"tetrisBest",blackjack:"bjBest",minesweeper:"mineBest"})[g.file.split(".")[0]]&&load({racing:"racerBest",tetris:"tetrisBest",blackjack:"bjBest",minesweeper:"mineBest"}[g.file.split(".")[0]],"")?"Best: "+load({racing:"racerBest",tetris:"tetrisBest",blackjack:"bjBest",minesweeper:"mineBest"}[g.file.split(".")[0]],"")+({blackjack:" wins in a row",minesweeper:"s"}[g.file.split(".")[0]]||" points"):bets(g)?"Play coins":"Not played yet"}</small></span></a>`).join("")+`</div>`;
+[t0,t1].forEach((b,i)=>b.setAttribute("aria-selected",i===tab));save("hubTab",tab)}
+t0.onclick=()=>show(0);t1.onclick=()=>show(1);show(+load("hubTab",0)===1?1:0);
 </script></main></body></html>
