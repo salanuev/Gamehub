@@ -70,14 +70,23 @@ h1{font-size:24px;margin:8px 0 12px}
 .box{display:flex;flex-direction:column;align-items:center;gap:8px}.box .hand{justify-content:center}.box small{color:var(--mute);font-size:12px}
 .box.win .pill{background:#22b35e;color:#06140b}.box.lose .pill{background:#ef4444;color:#fff}.box.push .pill{background:#f59e0b;color:#1d1404}
 .controls .acts button{font-size:14px;font-weight:400;min-height:52px;padding:0 16px}.acts svg{width:20px;height:20px}
-.controls #deal{font-size:14px;font-weight:500;min-height:52px}.lbl{font-size:13px;font-weight:500}.bet input{font-size:16px}.controls .bet button{font-size:13px;font-weight:500}</style><script>const $=s=>document.querySelector(s);
+.controls #deal{font-size:14px;font-weight:500;min-height:52px}.lbl{font-size:13px;font-weight:500}.bet input{font-size:16px}.controls .bet button{font-size:13px;font-weight:500}</style><style>#ph.split{gap:12px 0;justify-content:center;align-items:flex-start}
+#ph.split .box{border:0;padding:0;gap:10px}#ph.split .hand{min-height:0;padding:0;flex-wrap:nowrap}
+#ph.split .box::before{content:"";width:18px;height:18px;border:solid transparent;border-width:0 7px 7px 0;transform:rotate(45deg);margin:-6px 0 4px;box-sizing:border-box}
+#ph.split .box.on::before{border-color:#52b6ad}
+.box.on .pc{border:4px solid #52b6ad}.box.on .pill{background:#52b6ad;color:#06140f}
+#ph.split .pc{width:70px;height:106px;font-size:28px}#ph.split .pc i{font-size:30px}
+#ph.split .tight .pc{font-size:22px}#ph.split .tight .pc i{font-size:22px}
+@media(max-width:420px){#ph.split .pc{width:58px;height:88px;font-size:24px}#ph.split .pc i{font-size:26px}}</style><script>const $=s=>document.querySelector(s);
 const load=(k,d)=>{try{return localStorage.getItem(k)??d}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 let muted=load("muted","0")==="1",paused=false,ac,theme=load("theme","");
 if(theme)document.documentElement.style.colorScheme=theme;
 function audio(){ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=="running")ac.resume();return ac}
-function tone(f,d,at=0,type="triangle",vol=.15,to=f){const a=audio(),t=a.currentTime+at,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d)}
-function noise(d,freq,vol,at=0,to=freq){const a=audio(),t=a.currentTime+at,n=a.createBufferSource(),b=a.createBuffer(1,a.sampleRate*d,a.sampleRate),f=a.createBiquadFilter(),g=a.createGain();b.getChannelData(0).forEach((_,i,x)=>x[i]=Math.random()*2-1);n.buffer=b;f.type="bandpass";f.frequency.setValueAtTime(freq,t);f.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);n.connect(f).connect(g).connect(a.destination);n.start(t)}
-const SFX={card:()=>noise(.14,3500,.5,0,1200),move:()=>tone(240,.05),turn:()=>tone(420,.08,0,"triangle",.15,640),drop:()=>{tone(120,.15,0,"sine",.5,40);noise(.08,500,.3)},swerve:()=>noise(.18,900,.35,0,2200),crash:()=>{noise(.7,900,.9,0,80);tone(110,.5,0,"sawtooth",.3,30)},boom:()=>{noise(1,400,1,0,50);tone(80,.8,0,"sine",.5,25)},flag:()=>tone(700,.09,0,"square",.07),dig:()=>noise(.09,1400,.35),win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,i*.1)),lose:()=>[300,220,150].forEach((f,i)=>tone(f,.25,i*.16))};
+let out;
+function soft(){const a=audio();if(!out){out=a.createBiquadFilter();out.type="lowpass";out.frequency.value=2600;out.Q.value=.5;const g=a.createGain();g.gain.value=.45;out.connect(g).connect(a.destination)}return out}
+function tone(f,d,at=0,type="triangle",vol=.15,to=f){const a=audio(),t=a.currentTime+at,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(vol,t+Math.min(.015,d/3));g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(soft());o.start(t);o.stop(t+d)}
+function noise(d,freq,vol,at=0,to=freq){const a=audio(),t=a.currentTime+at,n=a.createBufferSource(),b=a.createBuffer(1,a.sampleRate*d,a.sampleRate),f=a.createBiquadFilter(),g=a.createGain();b.getChannelData(0).forEach((_,i,x)=>x[i]=Math.random()*2-1);n.buffer=b;f.type="bandpass";f.frequency.setValueAtTime(freq,t);f.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(vol,t+Math.min(.012,d/3));g.gain.exponentialRampToValueAtTime(.001,t+d);n.connect(f).connect(g).connect(soft());n.start(t)}
+const SFX={card:()=>noise(.14,3500,.5,0,1200),move:()=>tone(240,.05),turn:()=>tone(420,.08,0,"triangle",.15,640),drop:()=>{tone(120,.15,0,"sine",.5,40);noise(.08,500,.3)},swerve:()=>noise(.18,900,.35,0,2200),crash:()=>{noise(.7,900,.9,0,80);tone(110,.5,0,"sawtooth",.3,30)},boom:()=>{noise(1,400,1,0,50);tone(80,.8,0,"sine",.5,25)},flag:()=>tone(700,.09,0,"sine",.07),dig:()=>noise(.09,1400,.35),win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,i*.1)),lose:()=>[300,220,150].forEach((f,i)=>tone(f,.25,i*.16))};
 function sfx(n){if(!muted&&!(navigator.userActivation&&!navigator.userActivation.hasBeenActive))SFX[n]()}
 function overlay(title,html,label,cb){const o=document.createElement("div");o.className="ov";o.innerHTML=`<div><h1>${title}</h1>${html}<button>${label}</button><a href="index.html">All games</a></div>`;document.body.append(o);o.querySelector("button").onclick=()=>{o.remove();cb&&cb()};return o}
 let pauseBox;
@@ -105,7 +114,7 @@ const stat={w:0,l:0,p:0,net:0,log:[0]};
 const quiet=()=>muted||paused,
  swoosh=()=>{if(quiet())return;const a=audio(),t=a.currentTime,d=.34,b=a.createBuffer(1,a.sampleRate*d,a.sampleRate),n=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();
   b.getChannelData(0).forEach((_,i,x)=>x[i]=(Math.random()*2-1)*Math.sin(Math.PI*(i/x.length)**.7)**2);n.buffer=b;f.type="bandpass";f.Q.value=.9;
-  f.frequency.setValueAtTime(900,t);f.frequency.exponentialRampToValueAtTime(6500,t+d*.6);f.frequency.exponentialRampToValueAtTime(2500,t+d);g.gain.value=1.1;n.connect(f).connect(g).connect(a.destination);n.start(t);noise(.025,4500,.22,d-.05)},
+  f.frequency.setValueAtTime(900,t);f.frequency.exponentialRampToValueAtTime(3000,t+d*.6);f.frequency.exponentialRampToValueAtTime(2500,t+d);g.gain.value=.4;n.connect(f).connect(g).connect(soft());n.start(t);noise(.025,4500,.22,d-.05)},
  flip=()=>{if(quiet())return;noise(.09,1500,.35,0,4500);noise(.04,2600,.5,.09)},
  chips=()=>{if(quiet())return;[0,.06,.11].forEach((t,i)=>{tone(2200+i*350,.05,t,"triangle",.12);noise(.03,6000,.25,t)})},
  shuffle=()=>{if(quiet())return;for(let i=0;i<18;i++)noise(.035,2200+Math.random()*1500,.3,i*.028+(i>8?.12:0))},
@@ -115,10 +124,12 @@ const val=r=>r==="A"?11:isNaN(r)?10:+r;
 function total(h){let t=0,a=0;for(const [r] of h){t+=val(r);if(r==="A")a++}while(t>21&&a--)t-=10;return t}
 function card(el,c){const d=document.createElement("div");d.className="pc"+(c&&c.seen?"":" new")+(c?"♥♦".includes(c[1])?" red":"":" hide");if(c)d.innerHTML=`${c[0]}<i>${c[1]}\uFE0E</i>`;if(c)c.seen=1;el.append(d)}
 const sum=(cards,done)=>{let t=0,a=0;for(const [r] of cards){t+=val(r);if(r==="A")a++}while(t>21&&a){t-=10;a--}return a&&t<21&&!done?`${t-10}/${t}`:t};
-function render(){ph.innerHTML="";hands.forEach((h,i)=>{if(!h.c.length)return;const d=document.createElement("div");d.className="box"+(!busy&&i===cur&&hands.length>1?" on":"")+(h.res?h.res==="Push"?" push":h.res==="Lost"||h.res==="Bust"?" lose":" win":"");d.innerHTML=`<div class="hand"></div><span class="pill">${sum(h.c,h.res||h.done)}</span>${hands.length>1?`<small>${h.res?h.res+" · ":""}bet ${h.bet}</small>`:""}`;h.c.forEach(c=>card(d.firstChild,c));ph.append(d)});fit()}
+function render(){ph.innerHTML="";hands.forEach((h,i)=>{if(!h.c.length)return;const d=document.createElement("div");d.className="box"+(i===cur&&hands.length>1&&!h.res?" on":"")+(h.res?h.res==="Push"?" push":h.res==="Lost"||h.res==="Bust"?" lose":" win":"");d.innerHTML=`<div class="hand"></div><span class="pill">${sum(h.c,h.res||h.done)}</span>${hands.length>1?`<small>${h.res?h.res+" · ":""}bet ${h.bet}</small>`:""}`;h.c.forEach(c=>card(d.firstChild,c));ph.append(d)});fit()}
 new MutationObserver(()=>{const n=dh.children.length,shown=dh.querySelector(".hide")?dealer.slice(0,1):dealer.slice(0,n);dt.hidden=!n;if(n)dt.textContent=sum(shown,shown.length>1&&total(shown)>=17)}).observe(dh,{childList:true});
 /* overlap cards only as much as needed to stay left of the buttons */
-function fit(){const room=ph.clientWidth-16,many=ph.children.length>1;[...ph.children].forEach(box=>{const c=box.querySelectorAll(".pc"),n=c.length;if(n<2)return;const w=c[0].offsetWidth,step=Math.min(many?w-30:w+8,(room-w)/(n-1));box.classList.toggle("tight",step<w);c.forEach((e,i)=>{if(i)e.style.marginLeft=step-w+"px"})})}
+function fit(){const boxes=[...ph.children],many=boxes.length>1;ph.classList.toggle("split",many);if(!boxes.length)return;
+ const per=many?Math.min(boxes.length,ph.clientWidth<600?2:4):1,room=ph.clientWidth/per-12;
+ boxes.forEach(box=>{box.style.width=many?100/per+"%":"";const c=box.querySelectorAll(".pc"),n=c.length;if(n<2)return;const w=c[0].offsetWidth,step=Math.min(w+(many?6:8),(room-w)/(n-1));box.classList.toggle("tight",step<w);c.forEach((e,i)=>{if(i)e.style.marginLeft=step-w+"px"})})}
 addEventListener("resize",fit);
 function buttons(){const h=hands[cur],two=!busy&&h&&h.c.length===2;hit.disabled=stand.disabled=busy;dbl.disabled=!(two&&coins>=h.bet);spl.disabled=!(two&&hands.length<4&&coins>=h.bet&&val(h.c[0][0])===val(h.c[1][0]))}
 function lock(){busy=true;buttons()}
